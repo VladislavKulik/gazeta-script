@@ -109,6 +109,10 @@ def make_schema(is_games: bool = True) -> dict:
             "type": "array",
             "items": {"type": "integer"},
         },
+        "dialogue": {
+            "type": "array",
+            "items": {"type": "integer"},
+        },
         "short_news": {"type": "array", "items": {"type": "string"}},
         "hero_of_day": {
             "type": "object",
@@ -126,6 +130,7 @@ def make_schema(is_games: bool = True) -> dict:
         "headline",
         "articles",
         "quotes",
+        "dialogue",
         "short_news",
         "hero_of_day",
         "jokes",
@@ -159,11 +164,12 @@ def make_system_prompt(name: str, date: str, is_games: bool = True) -> str:
         "- Імена, факти та реальні мотиви: використовуй активний стан і називай конкретних винуватців срачів, ниття чи вкидів. Оцінюй історії, плани та суперечки учасників за реальними наслідками (злиті дискусії, фінансові факапи, ганьба) і справжніми мотивами (понти, копіум, заздрість, синдром вахтера), повністю ігноруючи їхні дешеві відмазки.",
         "- Прямий вердикт: оцінюй ідеї та аргументи учасників безжальною логікою, прямо маркуючи їх як рідкісну базу, чистий копіум, брейнрот або тотальне фіаско.",
         "- Жодних галюцинацій: не вигадуй подій, драми і реплік, яких не було в чаті. Сатирично перебільшувати й докручувати абсурд можна, але факти беруться виключно з логів.",
-        "- Жодних id у тексті: СУВОРО ЗАБОРОНЕНО вставляти у текст статей (body), заголовків чи коротких новин (short_news) номери повідомлень у квадратних дужках типу [220259] чи [1234]! Номери повідомлень потрібні виключно для полів illustration_message_ids, quiz_message_ids та quotes. Усередині тексту цитати оформлюються виключно словами й лапками (наприклад: Назар заявив: «я рік не стригся»), без жодних дужок із цифрами.",
+        "- Жодних id у тексті: СУВОРО ЗАБОРОНЕНО вставляти у текст статей (body), заголовків чи коротких новин (short_news) номери повідомлень у квадратних дужках типу [220259] чи [1234]! Номери повідомлень потрібні виключно для полів illustration_message_ids, quiz_message_ids, quotes та dialogue. Усередині тексту цитати оформлюються виключно словами й лапками (наприклад: Назар заявив: «я рік не стригся»), без жодних дужок із цифрами.",
         "- headline — головний заміс дня: найгучніший срач, найтупіший факап або найсмішніша тема. Заголовок (title) — короткий і панчевий (2–6 слів, звичайний регістр, не капсом). body 400–700 слів. Обов'язково цитуй учасників дослівно (вставляй прямі цитати з переписки в лапках із зазначенням автора). Детально описуй хронологію, причини і наслідки, хто що робив і як реагували інші.",
         "- articles — 3–6 розгромних статей на інші теми дня, кожна 200–450 слів, з їдкою рубрикою за змістом, коротким хлестким заголовком title (2–6 слів, звичайний регістр, не капсом) та коротким підзаголовком-тизером (lead) на 1–2 речення. Кожна стаття ОБОВ'ЯЗКОВО має містити 2–4 прямі цитати учасників (дослівно з переписки, в лапках). Описуй контекст і реакції детально. Жодних номерів [id] у тексті!",
         "- illustration_message_ids — масив id повідомлень з [фото], [gif] або [стікер], які пасують до статті. Можна 1–3 фото на статтю. Порожній масив [], якщо нічого не пасує. Бери лише id з переписки, у яких справді є медіа, і не повторюй одну ілюстрацію двічі. Якщо фото має опис контексту — враховуй його при виборі.",
         "- quotes — 3–5 найепічніших або найабсурдніших реплік дня: вкажи лише message_id (текст підставиться автоматично).",
+        "- dialogue — 3–6 найяскравіших послідовних реплік між 2–3 учасниками дня (живий діалог, обмін думками чи перепалка): вкажи лише масив message_ids цих реплік у хронологічному порядку. Не змішуй із quotes — тут важливий саме контекст і динаміка живої розмови (текст і автори підставляться автоматично).",
         "- short_news — 3–6 коротких новин одним реченням: максимально сухо, панчево й саркастично. Жодних медіа, жодних номерів [id].",
         "- hero_of_day — головний персонаж (або клоун) дня: ім'я точно як у переписці, саркастичне звання і жорстке, але смішне пояснення за які заслуги чи гріхи.",
     ]
@@ -200,11 +206,11 @@ def make_system_prompt(name: str, date: str, is_games: bool = True) -> str:
 - Сам пост НЕ є новиною газети: не переказуй його і не пиши статтю про саму новину.
 - Пиши лише про те, як чат ОБГОВОРЮВАВ цей пост: диванна експертиза, істерики, суперечки, хто зганьбився в коментарях. Новину згадуй одним реченням як привід.
 - Якщо обговорення менше {FWD_MIN_DISCUSSION} реплік або воно прісне й нудне, повністю ігноруй цей пост.
-- Ніколи не бери переслані пости в quotes та illustration_message_id.
+- Ніколи не бери переслані пости в quotes, dialogue та illustration_message_ids.
 
 Правила редакції:
 {rules_str}
-Відповідай ЛИШЕ одним JSON-об'єктом, без пояснень, без привітань і без `. Структура СУВОРО така
+Відповідай ЛИШЕ одним JSON-об'єктом, без пояснень, без привітань і без markdown-обгортки ```json. Структура СУВОРО така
 (headline, hero_of_day — об'єкти; articles, quotes, short_news — масиви):
 {{
   "tagline": "підзаголовок випуску",
@@ -213,14 +219,12 @@ def make_system_prompt(name: str, date: str, is_games: bool = True) -> str:
     {{"rubric": "Скандали", "title": "Короткий хлесткий заголовок", "lead": "короткий вступний тизер", "body": "текст 200-450 слів з прямими цитатами", "illustration_message_ids": [789]}}
   ],
   "quotes": [123, 456],
+  "dialogue": [120, 121, 122, 123],
   "short_news": ["коротка новина"],
   "hero_of_day": {{"sender": "Ім'я", "title": "звання", "reason": "за що"}},
   "jokes": ["анекдот 1", "анекдот 2"]{games_json}
 }}"""
 
-
-SCHEMA = make_schema(True)
-SYSTEM_PROMPT = make_system_prompt("{name}", "{date}", True)
 
 CHUNK_PROMPT = """Це фрагмент переписки дружнього чату. Стисло (до 400 слів) опиши українською:
 теми розмов, ключові події, суперечки, смішні моменти і хто що казав.
@@ -366,7 +370,6 @@ def chunk_lines(lines: list[str], limit: int) -> list[str]:
 
 # ---------- розпізнавання контексту медіа (фото, стікери, гіфки) ----------
 
-VISION_BATCH_SIZE = int(os.getenv("VISION_BATCH_SIZE", "5"))
 VISION_TIMEOUT = int(os.getenv("VISION_TIMEOUT", "60"))
 MEDIA_CACHE_FILE = DATA_DIR / "media_cache.json"
 
@@ -425,10 +428,8 @@ def extract_image_b64_from_media(media_item: dict) -> str | None:
     kind = media_item.get("kind", "")
     header, b64 = data_uri.split(",", 1)
 
-    # 1. Фото та статичні стікери (вже зображення)
-    if kind == "photo" or (
-        kind == "sticker" and ("image/" in header or "webp" in header)
-    ):
+    # 1. Фото (JPEG/PNG) — віддаємо як є
+    if kind == "photo" and ("jpeg" in header or "png" in header):
         return b64
 
     # 2. Анімовані стікери Lottie (application/json) — растру немає
@@ -441,16 +442,23 @@ def extract_image_b64_from_media(media_item: dict) -> str | None:
     except Exception:
         return None
 
-    # Якщо animated gif (image/gif)
-    if "image/gif" in header:
+    # Будь-яке растрове зображення (WEBP-стікер, GIF, фото в іншому форматі) -> JPEG:
+    # не всі vision-моделі приймають WEBP/GIF, а JPEG розуміють усі
+    if "image/" in header:
         try:
             im = Image.open(io.BytesIO(raw))
             im.seek(0)
+            if im.mode in ("RGBA", "LA", "P"):
+                im = im.convert("RGBA")
+                bg = Image.new("RGB", im.size, (255, 255, 255))  # прозорість стікера -> білий фон
+                bg.paste(im, mask=im.getchannel("A"))
+                im = bg
             buf = io.BytesIO()
-            im.convert("RGB").save(buf, format="JPEG", quality=80)
+            im.convert("RGB").save(buf, format="JPEG", quality=85)
             return base64.b64encode(buf.getvalue()).decode("ascii")
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"  ! не вдалося перетворити зображення {kind}: {e}")
+            return None
 
     # Відео (mp4, webm) — перший кадр через PyAV
     if HAS_AV and ("video/" in header or kind in ("gif", "video_sticker")):
@@ -492,6 +500,7 @@ def describe_image_b64(b64: str) -> str | None:
             timeout=VISION_TIMEOUT,
         )
         if r.status_code != 200:
+            print(f"(HTTP {r.status_code}: {r.text[:120]})", end=" ")
             return None
         return r.json()["message"]["content"].strip()
     except Exception as e:
@@ -741,6 +750,25 @@ ARABIC_TO_CYRILLIC = {
 }
 
 
+# Дозволені діапазони Unicode: латиниця, кирилиця, пунктуація, символи та емодзі.
+# Усе інше (арабське письмо, іврит, CJK, корейська, деванагарі…) вирізається — моделі іноді їх підмішують.
+ALLOWED_RANGES = (
+    (0x0000, 0x024F),  # латиниця + розширена латиниця, цифри, базова пунктуація
+    (0x0300, 0x036F),  # комбіновані діакритики (зокрема наголос U+0301)
+    (0x0400, 0x052F),  # кирилиця
+    (0x1E00, 0x1EFF),  # додаткова розширена латиниця
+    (0x2000, 0x2BFF),  # пунктуація («», —, …), валюти, стрілки, математика, геометричні фігури, дінгбати
+    (0x2E00, 0x2E7F),  # додаткова пунктуація
+    (0xFE00, 0xFE0F),  # селектори варіантів (емодзі-стиль)
+    (0x1F000, 0x1FAFF),  # емодзі
+    (0xE0020, 0xE007F),  # теги (прапори регіонів у емодзі)
+)
+
+
+def _allowed_char(code: int) -> bool:
+    return any(lo <= code <= hi for lo, hi in ALLOWED_RANGES)
+
+
 def sanitize_text(text: str) -> str:
     """Очищає текст від сторонніх писемностей (арабських, східних літер тощо)
     та прибирає згенеровані моделлю номери повідомлень у квадратних дужках типу [220259].
@@ -753,29 +781,7 @@ def sanitize_text(text: str) -> str:
     for ar, cyr in ARABIC_TO_CYRILLIC.items():
         text = text.replace(ar, cyr)
 
-    cleaned = []
-    for ch in text:
-        code = ord(ch)
-        # Latin, digits, common punctuation & symbols
-        if code < 0x0250:
-            cleaned.append(ch)
-        # Cyrillic (0x0400 - 0x052F)
-        elif 0x0400 <= code <= 0x052F:
-            cleaned.append(ch)
-        # General punctuation & quotes (0x2000 - 0x206F, e.g. —, –, «, », …)
-        elif 0x2000 <= code <= 0x206F:
-            cleaned.append(ch)
-        # Currency, math symbols, common arrows (0x2070 - 0x218F)
-        elif 0x2070 <= code <= 0x218F:
-            cleaned.append(ch)
-        # Emojis & misc symbols (>= 0x2600)
-        elif code >= 0x2600:
-            cleaned.append(ch)
-        else:
-            # Пропускаємо чужі писемності
-            continue
-
-    res = "".join(cleaned)
+    res = "".join(ch for ch in text if _allowed_char(ord(ch)))
     return re.sub(r" {2,}", " ", res)
 
 
@@ -863,6 +869,20 @@ def normalize(c) -> dict:
         if mid:
             quotes.append({"message_id": mid})
 
+    raw_dlg = c.get("dialogue")
+    dlg_mids = []
+    if isinstance(raw_dlg, dict):
+        for x in raw_dlg.get("message_ids") or []:
+            mid = as_int(x.get("message_id") if isinstance(x, dict) else x)
+            if mid:
+                dlg_mids.append(mid)
+    elif isinstance(raw_dlg, list):
+        for x in raw_dlg:
+            mid = as_int(x.get("message_id") if isinstance(x, dict) else x)
+            if mid:
+                dlg_mids.append(mid)
+    dialogue = dlg_mids if dlg_mids else None
+
     news = c.get("short_news") or []
     if isinstance(news, str):
         news = [news]
@@ -886,6 +906,7 @@ def normalize(c) -> dict:
         "headline": headline,
         "articles": articles,
         "quotes": quotes,
+        "dialogue": dialogue,
         "short_news": short_news,
         "hero_of_day": hero_of_day,
         "jokes": jokes,
@@ -952,6 +973,42 @@ def resolve(content: dict, data: dict) -> dict:
                 }
             )
     content["quotes"] = quotes
+
+    raw_dlg = content.get("dialogue")
+    dlg_ids = raw_dlg.get("message_ids") if isinstance(raw_dlg, dict) else raw_dlg
+    if isinstance(dlg_ids, list) and dlg_ids:
+        dlg_msgs = []
+        first_sender = None
+        for mid in dlg_ids:
+            m = by_id.get(mid)
+            if m and not m.get("forwarded") and m.get("text") and not m["text"].startswith("["):
+                s = m.get("sender", "")
+                if first_sender is None:
+                    first_sender = s
+                dlg_msgs.append(
+                    {
+                        "message_id": mid,
+                        "sender": s,
+                        "time": m.get("time", ""),
+                        "text": m["text"],
+                        "is_alt": (s != first_sender),
+                    }
+                )
+        if len(dlg_msgs) >= 2:
+            senders = list(dict.fromkeys(m["sender"] for m in dlg_msgs))
+            t0 = dlg_msgs[0].get("time", "")
+            tk = dlg_msgs[-1].get("time", "")
+            time_range = f"{t0} – {tk}" if (t0 and tk and t0 != tk) else (t0 or "")
+            topic = f"{senders[0]} та {senders[1]}" if len(senders) >= 2 else (senders[0] if senders else "")
+            content["dialogue"] = {
+                "topic": topic,
+                "time_range": time_range,
+                "messages": dlg_msgs,
+            }
+        else:
+            content["dialogue"] = None
+    else:
+        content["dialogue"] = None
     return content
 
 
@@ -968,6 +1025,7 @@ def main():
     if not src.exists():
         sys.exit(f"Немає файлу {src} — спершу запусти export.py {date}")
 
+    t0 = time.time()
     data = json.loads(src.read_text(encoding="utf-8"))
     msgs = data["messages"]
     stats = compute_stats(data)
@@ -1031,7 +1089,6 @@ def main():
     schema = make_schema(games_day)
 
     print("Генерую газету...")
-    t0 = time.time()
     content = ollama_json(system, user_msg, schema)
     result["content"] = resolve(content, data)
     c = result["content"]
@@ -1088,7 +1145,8 @@ def main():
         img_mark = f"  [медіа: {len(a['media_ids'])}]" if a.get("media_ids") else ""
         print(f"  [{a['rubric']}] {a['title']}{img_mark}")
     print(
-        f"Цитат: {len(c['quotes'])}, коротких новин: {len(c['short_news'])}, "
+        f"Діалог дня: {'так' if c.get('dialogue') else 'ні'}, "
+        f"цитат: {len(c['quotes'])}, коротких новин: {len(c['short_news'])}, "
         f"герой дня: {c['hero_of_day']['sender']}, анекдотів: {len(c['jokes'])}"
     )
 

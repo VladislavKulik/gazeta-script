@@ -22,7 +22,7 @@ def minify(css: str) -> str:
             out.append(part); continue
         part = re.sub(r'/\*.*?\*/', '', part, flags=re.S)
         part = re.sub(r'\s+', ' ', part)
-        part = re.sub(r'\s*([{};,>+~])\s*', r'\1', part)       # навколо розділювачів
+        part = re.sub(r'\s*([{};,>~])\s*', r'\1', part)        # навколо розділювачів; «+» не чіпаємо — calc(a + b) без пробілів ламається
         part = re.sub(r':\s+', ':', part)
         part = part.replace(';}', '}')
         part = re.sub(r'(?<![\d.])0\.(\d)', r'.\1', part)            # 0.5 → .5

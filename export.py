@@ -95,7 +95,9 @@ def media_tag(m) -> str:
             return "[відео]"
         return "[файл]"
     if isinstance(m.media, types.MessageMediaPoll):
-        return "[опитування]"
+        q = getattr(getattr(m.media, "poll", None), "question", None)
+        q = getattr(q, "text", q)  # у нових версіях Telethon питання — TextWithEntities
+        return f"[опитування: {q}]" if q else "[опитування]"
     return ""
 
 

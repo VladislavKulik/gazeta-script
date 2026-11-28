@@ -29,8 +29,10 @@ MANIFEST
 /ffmpeg/
 /data/
 /output/
-newspaper.session
-.env.example
+# сесія Telegram = повний доступ до акаунта, у git її не можна
+*.session
+*.session-journal
+login_qr.png
 
 # PyInstaller
 #  Usually these files are written by a python script from a template
