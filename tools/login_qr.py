@@ -1,20 +1,22 @@
 """Вхід в акаунт через QR-код — без коду підтвердження.
 Скануєш QR телефоном: Telegram -> Налаштування -> Пристрої -> Підключити пристрій.
-Після успіху з'явиться newspaper.session, і list_chats.py / export.py працюватимуть без входу."""
+Після успіху з'явиться newspaper.session, і tools/list_chats.py / export.py працюватимуть без входу."""
 import asyncio
 import getpass
 import os
 import sys
+from pathlib import Path
 
 import qrcode
 from dotenv import load_dotenv
 from telethon import TelegramClient
 from telethon.errors import SessionPasswordNeededError
 
-load_dotenv()
+BASE = Path(__file__).resolve().parent.parent
+load_dotenv(BASE / ".env")
 API_ID = int(os.environ["TG_API_ID"])
 API_HASH = os.environ["TG_API_HASH"]
-QR_FILE = "login_qr.png"
+QR_FILE = str(BASE / "login_qr.png")
 
 
 def show_qr(url: str):
@@ -30,7 +32,7 @@ def show_qr(url: str):
 
 
 async def main():
-    client = TelegramClient("newspaper", API_ID, API_HASH)
+    client = TelegramClient(str(BASE / "newspaper"), API_ID, API_HASH)
     await client.connect()
     try:
         if await client.is_user_authorized():

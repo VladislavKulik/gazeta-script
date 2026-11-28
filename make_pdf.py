@@ -13,6 +13,8 @@
 Потрібно (один раз):  pip install playwright pypdf   &&   playwright install chromium
 (pypdf необов'язковий: лише записує назву в метадані PDF.)
 """
+from __future__ import annotations
+
 import argparse
 import sys
 from pathlib import Path
@@ -63,6 +65,69 @@ BUILD_JS = r"""
 READY_JS = "() => [...document.images].every(i => i.complete) && document.fonts.status !== 'loading'"
 
 
+def make_pdf(html: Path, out: Path | None = None, theme: str = "light",
+             width: int = DEFAULT_WIDTH, height: int = DEFAULT_HEIGHT) -> Path:
+    """Рендерить PDF з готового HTML випуску. Повертає шлях до PDF.
+    Кидає FileNotFoundError / ImportError / RuntimeError — render.py ловить їх і продовжує без PDF."""
+    src = Path(html).resolve()
+    if not src.is_file():
+        raise FileNotFoundError(f"Немає файлу: {src}")
+    dst = Path(out or src.with_suffix(".pdf")).resolve()
+
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise ImportError("Потрібен playwright:  pip install playwright && playwright install chromium") from e
+
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch()
+        try:
+            ctx = browser.new_context(
+                viewport={"width": width, "height": height},
+                color_scheme=theme,
+                java_script_enabled=False,  # як на телефоні без скриптів: режим «без JS» самого випуску
+            )
+            page = ctx.new_page()
+            page.goto(src.as_uri())
+            page.wait_for_load_state("load")
+            info = page.evaluate(BUILD_JS, {"theme": theme, "css": PDF_CSS})  # синхронний evaluate працює й за вимкненого JS сторінки
+            for _ in range(40):  # до 8 с чекаємо на зображення й шрифти
+                if page.evaluate(READY_JS):
+                    break
+                page.wait_for_timeout(200)
+            page.emulate_media(media="screen")  # лишаємо екранний вигляд, а не друкований
+            page.wait_for_timeout(150)
+            title = page.title()
+            opts = dict(
+                path=str(dst),
+                width=f"{width}px",
+                height=f"{height}px",
+                print_background=True,
+                margin={"top": "0", "right": "0", "bottom": "0", "left": "0"},
+            )
+            try:
+                page.pdf(outline=True, tagged=True, **opts)  # закладки за заголовками; потрібен Playwright ≥ 1.42
+            except TypeError:
+                page.pdf(**opts)
+        finally:
+            browser.close()
+
+    try:
+        from pypdf import PdfReader, PdfWriter
+
+        w = PdfWriter(clone_from=PdfReader(str(dst)))
+        w.add_metadata({"/Title": title, "/Producer": "make_pdf.py"})
+        with open(dst, "wb") as f:
+            w.write(f)
+    except ImportError:
+        pass
+
+    print(
+        f"{dst.name}: {info['articles']} новин, {info['pages'] - info['articles']} розділів «Детально», {dst.stat().st_size // 1024} КБ"
+    )
+    return dst
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description='PDF-версія випуску для телефонів без JS')
     ap.add_argument('html', type=Path, help='готовий HTML випуску')
@@ -72,49 +137,11 @@ def main() -> int:
     ap.add_argument('--height', type=int, default=DEFAULT_HEIGHT, help=f'висота сторінки, px (за замовчуванням {DEFAULT_HEIGHT})')
     args = ap.parse_args()
 
-    src = args.html.resolve()
-    if not src.is_file():
-        return print(f'Немає файлу: {src}', file=sys.stderr) or 1
-    out = (args.out or src.with_suffix('.pdf')).resolve()
-
     try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
-        return print('Потрібен playwright:  pip install playwright && playwright install chromium', file=sys.stderr) or 1
-
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch()
-        ctx = browser.new_context(viewport={'width': args.width, 'height': args.height}, color_scheme=args.theme,
-                                  java_script_enabled=False)      # як на телефоні без скриптів: режим «без JS» самого випуску
-        page = ctx.new_page()
-        page.goto(src.as_uri())
-        page.wait_for_load_state('load')
-        info = page.evaluate(BUILD_JS, {'theme': args.theme, 'css': PDF_CSS})     # синхронний evaluate працює й за вимкненого JS сторінки
-        for _ in range(40):                                       # до 8 с чекаємо на зображення й шрифти
-            if page.evaluate(READY_JS):
-                break
-            page.wait_for_timeout(200)
-        page.emulate_media(media='screen')                        # лишаємо екранний вигляд, а не друкований
-        page.wait_for_timeout(150)
-        title = page.title()
-        opts = dict(path=str(out), width=f'{args.width}px', height=f'{args.height}px', print_background=True,
-                    margin={'top': '0', 'right': '0', 'bottom': '0', 'left': '0'})
-        try:
-            page.pdf(outline=True, tagged=True, **opts)           # закладки за заголовками; потрібен Playwright ≥ 1.42
-        except TypeError:
-            page.pdf(**opts)
-        browser.close()
-
-    try:
-        from pypdf import PdfReader, PdfWriter
-        w = PdfWriter(clone_from=PdfReader(str(out)))
-        w.add_metadata({'/Title': title, '/Producer': 'make_pdf.py'})
-        with open(out, 'wb') as f:
-            w.write(f)
-    except ImportError:
-        pass
-
-    print(f'{out.name}: {info["articles"]} новин, {info["pages"] - info["articles"]} розділів «Детально», {out.stat().st_size // 1024} КБ')
+        make_pdf(args.html, args.out, theme=args.theme, width=args.width, height=args.height)
+    except (FileNotFoundError, ImportError) as e:
+        print(e, file=sys.stderr)
+        return 1
     return 0
 
 

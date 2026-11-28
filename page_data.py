@@ -6,7 +6,7 @@
 3. build_week_stats()    — те саме для «Цифри тижня → Детально».
 
 Шаблон лише розкладає готове по розмітці; жодних обчислень, множини чи форматування чисел у Jinja/JS немає.
-Тести: tests/test_page_data.py (python -m unittest discover tests).
+Тести: tests/test_page_data.py (python -m unittest discover -s tests).
 """
 
 from __future__ import annotations
@@ -220,6 +220,11 @@ def _media_view(m: dict | None) -> dict | None:
     return {"photo": photo, "sticker": sticker, "gif": gif, "total": photo + sticker + gif}
 
 
+def _media_kpi(m: dict) -> str:
+    st = m["sticker"]
+    return f"медіа: {m['photo']} фото · {st} {plural(st, 'стікер', 'стікери', 'стікерів')} · {m['gif']} GIF"
+
+
 def _people_rows(people: list, total: int) -> list[dict]:
     pmax = (people[0][1] if people else 0) or 1
     return [
@@ -281,7 +286,7 @@ def build_day_stats(stats: dict, people=None, media=None, date_short: str = "") 
         {"val": len(ppl), "text": plural(len(ppl), "учасник", "учасники", "учасників")},
     ]
     if m:
-        kpis.append({"val": m["total"], "text": f"медіа: {m['photo']} фото · {m['sticker']} стікерів · {m['gif']} GIF"})
+        kpis.append({"val": m["total"], "text": _media_kpi(m)})
     kpis.append({"val": f"{pad(peak)}:00", "hi": True, "text": f"пік · {msgs(mx)} ({pct(mx, total)}%)"})
 
     ins = [(ppl[0][0], f" — лідер дня: {msgs(ppl[0][1])}, або {pct(ppl[0][1], total)}% від загальної кількості")]
@@ -347,7 +352,7 @@ def build_week_stats(weekly: dict | None, people=None, media=None, period: str =
         {"val": len(ppl), "text": plural(len(ppl), "учасник", "учасники", "учасників")},
     ]
     if has_media:
-        kpis.append({"val": m["total"], "text": f"медіа: {m['photo']} фото · {m['sticker']} стікерів · {m['gif']} GIF"})
+        kpis.append({"val": m["total"], "text": _media_kpi(m)})
     else:
         kpis.append({"val": f"~{avg_day}", "text": "у середньому на добу"})
     if days and peak_str:

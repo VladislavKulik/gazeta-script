@@ -13,8 +13,10 @@
     python render.py 2026-10-03   -> конкретна дата
     --no-min       не мінімізувати CSS/JS (для налагодження в DevTools)
     --build-only   лише зібрати шаблон -> template.html (без рендеру газети)
-    --no-pdf       не рендерити PDF-версію випуску
+    --pdf          рендерити PDF-версію випуску (за замовчуванням вимкнено)
     --pdf-dark     рендерити PDF у темній темі (за замовчуванням — світла)
+    --no-optimize  не стискати медіа (швидше, але файл більший)
+    --no-open      не відкривати готовий файл (Windows)
 """
 
 import base64
@@ -82,7 +84,8 @@ MONTHS = [
 WEEKDAYS = ["понеділок", "вівторок", "середа", "четвер", "пʼятниця", "субота", "неділя"]
 
 
-FONTS_DIR = BASE / "fonts"
+SRC_DIR = BASE / "src"
+FONTS_DIR = SRC_DIR / "fonts"
 # (файл, family, діапазон символів, діапазон ваг[, стиль]) — лише кирилиця й латиниця
 FONT_FACES = [
     (
@@ -113,9 +116,9 @@ FONT_FACES = [
 
 
 def _font_dirs() -> list[Path]:
-    """Де шукати папку fonts/: поруч зі скриптом, на рівень вище (корінь проєкту), у поточній папці."""
+    """Де шукати папку fonts/: у src/fonts, поруч зі скриптом, на рівень вище (корінь проєкту), у поточній папці."""
     dirs = []
-    for d in (BASE / "fonts", BASE.parent / "fonts", Path.cwd() / "fonts"):
+    for d in (SRC_DIR / "fonts", BASE / "fonts", BASE.parent / "fonts", Path.cwd() / "fonts"):
         if d.is_dir() and d not in dirs:
             dirs.append(d)
     return dirs
@@ -159,8 +162,17 @@ def _esbuild_cmd():
     exe = shutil.which("esbuild")
     if exe:
         return [exe]
-    if shutil.which("npx"):
-        return ["npx", "--no-install", "esbuild"]
+    npx = shutil.which("npx")
+    if npx:
+        # npx є майже на кожній машині з Node, але esbuild локально може й не бути —
+        # тоді `npx --no-install esbuild` падає, і рендер зупинявся б через sys.exit у _minify
+        cmd = [npx, "--no-install", "esbuild"]
+        try:
+            r = subprocess.run(cmd + ["--version"], capture_output=True, text=True, timeout=30)
+            if r.returncode == 0:
+                return cmd
+        except (OSError, subprocess.TimeoutExpired):
+            pass
     return None
 
 
@@ -259,58 +271,6 @@ def format_headline_date(h: dict) -> str:
     return h.get("label", "")
 
 
-def get_weekly_dialogue(day: str, paper: dict) -> dict | None:
-    """Повертає 'Діалог тижня': з paper.weekly.dialogue або paper.weekly.content.dialogue, або видобуває найяскравіший діалог тижня."""
-    weekly = paper.get("weekly") or {}
-    wc = weekly.get("content") or {}
-    dlg = weekly.get("dialogue") or wc.get("dialogue")
-    if dlg and isinstance(dlg, dict):
-        return dlg
-
-    try:
-        end = Date.fromisoformat(day)
-        days = [end - timedelta(days=i) for i in range(6, -1, -1)]
-        for d in days:
-            raw = _load(DATA_DIR / f"{d.isoformat()}.json")
-            if not raw:
-                continue
-            msgs = [
-                m
-                for m in raw.get("messages", [])
-                if m.get("text")
-                and not m.get("forwarded")
-                and not m["text"].startswith("[")
-                and 5 <= len(m["text"]) <= 120
-            ]
-            for i in range(len(msgs) - 3):
-                chunk = msgs[i : i + 4]
-                senders = [m.get("sender") for m in chunk]
-                distinct = list(dict.fromkeys(senders))
-                if (
-                    len(distinct) == 2
-                    and senders[0] != senders[1]
-                    and senders[0] == senders[2]
-                ):
-                    t0, tk = chunk[0].get("time", ""), chunk[-1].get("time", "")
-                    if t0 and tk and t0[:2] == tk[:2]:
-                        return {
-                            "title": "Суперечка тижня",
-                            "topic": f"Діалог між {distinct[0]} та {distinct[1]}",
-                            "day_label": f"{WEEKDAYS[d.weekday()].capitalize()}, {d.day} {MONTHS[d.month - 1]}",
-                            "messages": [
-                                {
-                                    "sender": m["sender"],
-                                    "time": m.get("time", ""),
-                                    "text": m["text"],
-                                }
-                                for m in chunk
-                            ],
-                        }
-    except Exception:
-        pass
-    return None
-
-
 def get_weekly_meme(day: str, paper: dict) -> dict | None:
     """Повертає 'Мем тижня': з paper.weekly.meme або paper.weekly.content.meme, або дефолтний зі слова дня."""
     weekly = paper.get("weekly") or {}
@@ -341,7 +301,6 @@ def get_daily_dialogue(day: str, paper: dict) -> dict | None:
         msgs = dlg.get("messages") or []
         first_s = msgs[0].get("sender") if msgs else ""
         return {
-            "title": dlg.get("title") or "Суперечка дня",
             "topic": dlg.get("topic") or "",
             "time_range": dlg.get("time_range") or "",
             "messages": [
@@ -382,7 +341,6 @@ def get_daily_dialogue(day: str, paper: dict) -> dict | None:
                     if t0 and tk and t0[:2] == tk[:2]:
                         first_s = chunk[0].get("sender")
                         return {
-                            "title": "Суперечка дня",
                             "topic": f"{distinct[0]} та {distinct[1]}",
                             "time_range": f"{t0} – {tk}",
                             "messages": [
@@ -498,7 +456,7 @@ def main():
         elif not h_ids and content["headline"].get("media_id"):
             h_ids = [content["headline"]["media_id"]]
         used |= set(h_ids)
-        for a in content["articles"]:
+        for a in content.get("articles") or []:
             a_ids = a.get("media_ids") or []
             if not a_ids and a.get("cover_media_id"):
                 a_ids = [a["cover_media_id"]]
@@ -631,8 +589,6 @@ def main():
     weekly_meme = None
     if is_weekly_day(day) or paper.get("weekly"):
         weekly_meme = get_weekly_meme(day, paper)
-        if not weekly_meme:
-            weekly_dialogue = get_weekly_dialogue(day, paper)
 
     daily_dialogue = get_daily_dialogue(day, paper)
 
@@ -726,7 +682,7 @@ def main():
             if not day_mc and isinstance(w_data.get("media"), dict):
                 day_mc = dict(
                     Counter(
-                        item.get("type", "")
+                        item.get("kind", "")
                         for item in w_data.get("media", {}).values()
                         if isinstance(item, dict)
                     )
@@ -826,7 +782,7 @@ def main():
         print(f"  Відео пропущено (більші): {opt_report['skipped_larger']}")
         print(f"  Дедуплікація зекономила: {opt_report['dedup_saved'] // 1024} КБ")
 
-    if "--no-pdf" not in sys.argv:
+    if "--pdf" in sys.argv:
         try:
             from make_pdf import make_pdf
 

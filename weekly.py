@@ -323,8 +323,8 @@ def _picks_validate(c, cands: list[dict], limit: int) -> list[dict]:
         raise ValueError("немає списку picks")
     seen, per_day, res = set(), Counter(), []
     for it in c["picks"]:
-        if isinstance(it, int):
-            it = {"n": it}
+        if isinstance(it, (int, str)) and not isinstance(it, bool):
+            it = {"n": str(it).strip().strip("[]#")}  # модель іноді повертає "3" або "[3]" замість 3
         if not isinstance(it, dict):
             continue
         try:

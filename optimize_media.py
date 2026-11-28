@@ -42,6 +42,7 @@ def _optimize_image(
 
     # Застосовуємо поворот з EXIF до того, як метадані зникнуть у WebP
     img = ImageOps.exif_transpose(img)
+    orig_w, orig_h = img.size  # знадобляться, якщо в підсумку лишиться оригінал
 
     # Обмеження ширини
     if img.width > max_width:
@@ -66,7 +67,7 @@ def _optimize_image(
     webp_bytes = buf.getvalue()
     if len(webp_bytes) < len(raw):
         return "image/webp", webp_bytes, w, h
-    return mime, raw, w, h  # оригінал менший
+    return mime, raw, orig_w, orig_h  # оригінал менший — і розміри оригіналу
 
 
 # ── Відео: перекодування через PyAV ───────────────────────────────────────────
@@ -116,16 +117,14 @@ def _optimize_video(raw: bytes) -> bytes:
         dst_h -= dst_h % 2
 
         out_buf = io.BytesIO()
+        # movflags=+faststart тут не потрібен: для BytesIO він падає (muxer перевідкриває файл за іменем),
+        # а відео все одно вбудовується в data-URI цілком
         out_container = av.open(out_buf, mode="w", format="mp4")
         out_stream = out_container.add_stream("libx264", rate=target_fps)
         out_stream.width = dst_w
         out_stream.height = dst_h
         out_stream.pix_fmt = "yuv420p"
-        out_stream.options = {
-            "crf": "30",
-            "preset": "slow",
-            "movflags": "+faststart",
-        }
+        out_stream.options = {"crf": "30", "preset": "slow"}
 
         out_pts = 0
         next_time = 0.0
