@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Редактор газети</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#efeeea;--panel:#fff;--p2:#f7f6f2;--ink:#1d1f23;--mute:#6f7480;--line:#e3e0d9;--acc:#2446c6;--soft:#e8edfb;--gold:#8a5d08;--goldbg:#fcf0d0;--bad:#c0392b;--ok:#1f8a52;--sl:38%;--avbg:89%;--avfg:28%;
+--sh:0 1px 2px rgba(20,20,30,.06),0 8px 24px rgba(20,20,30,.05);--serif:"Source Serif 4",Georgia,"Times New Roman",serif;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#111215;--panel:#1a1c21;--p2:#20232a;--ink:#ecedf0;--mute:#9399a5;--line:#2b2f37;--acc:#8ea6ff;--soft:#222a4a;--gold:#f0c36b;--goldbg:#3a2f14;--bad:#ff8a73;--ok:#6fd49b;--sl:70%;--avbg:26%;--avfg:80%;
+--sh:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.3);color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 Onest,"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-rows:auto 1fr auto}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 13px;display:inline-flex;gap:7px;align-items:center;white-space:nowrap;transition:.12s}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri:hover{filter:brightness(1.1);color:#fff}
+.btn.ghost{background:none;border-color:transparent;color:var(--mute)}
+.btn.on{background:var(--soft);border-color:var(--acc);color:var(--acc)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.run{pointer-events:none}.btn.run::after{content:"";width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp .7s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* шапка */
+.top{display:flex;gap:10px;align-items:center;padding:9px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-size:22px}.sp{flex:1}
+#date{width:auto;font-weight:600;padding:6px 12px;border-radius:10px;background:var(--p2)}
+#st{font-size:13px;color:var(--mute);min-width:110px}
+#st[data-s=saved]{color:var(--ok)}#st[data-s=dirty]{color:var(--gold)}#st[data-s=err]{color:var(--bad)}
+.pipe{display:flex;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pipe .btn{border:0;border-radius:0;border-right:1px solid var(--line)}.pipe .btn:last-child{border:0}
+.pipe i{font-style:normal;font-size:11px;background:var(--soft);color:var(--acc);width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-weight:700}
+.pipe .pri i{background:rgba(255,255,255,.25);color:#fff}
+.tgl{display:flex;align-items:center;color:var(--mute);cursor:pointer;font-size:13px}.tgl input{display:none}
+.tgl span{padding:5px 10px;border-radius:20px;border:1px solid var(--line)}.tgl input:checked+span{background:var(--goldbg);color:var(--gold);border-color:transparent}
+/* каркас */
+.work{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:0}
+.work.pv{grid-template-columns:230px minmax(0,1fr) minmax(0,1.1fr)}
+nav{background:var(--panel);border-right:1px solid var(--line);overflow:auto;padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+nav button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:10px;color:var(--ink)}
+nav button:hover{background:var(--p2)}
+nav button.on{background:var(--soft);color:var(--acc);font-weight:600}
+nav .ic{width:22px;text-align:center;font-size:16px}.nt{flex:1}
+.cnt{font-size:12px;background:var(--p2);color:var(--mute);border-radius:20px;padding:0 8px;min-width:22px;text-align:center}
+nav button.on .cnt{background:var(--panel)}
+nav h4{margin:14px 10px 4px;font-weight:600;color:var(--mute);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+nav .keys{margin-top:auto;padding:12px 10px 2px;color:var(--mute);font-size:12px;line-height:1.7}
+kbd{background:var(--p2);border:1px solid var(--line);border-radius:5px;padding:0 5px;font:11px Consolas,monospace}
+main{overflow:auto;min-width:0}
+.page{max-width:900px;margin:0 auto;padding:26px 30px 90px}
+.page h2{margin:0;font:600 28px/1.2 var(--serif)}
+.hint{color:var(--mute);margin:4px 0 18px}
+.empty{text-align:center;color:var(--mute);padding:34px 10px;border:2px dashed var(--line);border-radius:14px;margin:0 0 10px}
+.empty b{display:block;font-size:30px;margin-bottom:6px}
+/* поля */
+.form{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.f{grid-column:span 12;min-width:0}
+.lab{display:flex;justify-content:space-between;color:var(--mute);margin-bottom:5px;font-size:13px;font-weight:500}
+.c2{font-variant-numeric:tabular-nums;font-size:12px}.c2.over{color:var(--bad);font-weight:700}
+input[type=text],input[type=date],input[type=time],select{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 11px;transition:.12s}
+input[type=text]:focus,select:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--soft);outline:0}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.sugg button,.fchip{border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:0 10px;font-size:12.5px;color:var(--mute)}
+.sugg button:hover{border-color:var(--acc);color:var(--acc)}
+.ro{color:var(--mute)}.bad{border-color:var(--bad)!important}
+/* WYSIWYG */
+.rw{position:relative}
+.bar{display:flex;gap:2px;background:var(--p2);border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;padding:3px}
+.bar button{min-width:30px;height:28px;border:0;background:none;border-radius:7px;color:var(--ink)}.bar button:hover{background:var(--soft);color:var(--acc)}
+.rich{min-height:150px;max-height:62vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:0 0 10px 10px;padding:10px 14px;line-height:1.65;font-family:var(--serif);font-size:16px;transition:.12s}
+.rich:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px var(--soft)}
+.rich p{margin:0 0 .7em}.rich p:last-child{margin:0}
+.rich[data-empty]::before{content:attr(data-ph);color:var(--mute);float:left;height:0;pointer-events:none;font-family:Onest,system-ui,sans-serif;font-size:14px}
+.rw.compact .bar{position:absolute;right:6px;top:-33px;z-index:4;border-radius:10px;border-bottom:1px solid var(--line);opacity:0;pointer-events:none;transition:.12s;box-shadow:var(--sh)}
+.rw.compact:focus-within .bar{opacity:1;pointer-events:auto}
+.rw.compact .rich{min-height:44px;border-radius:10px;font-size:15px;padding:8px 12px}
+/* картки списків */
+details.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh);margin:0 0 10px;transition:border-color .12s}
+details.card[open]{border-color:var(--acc)}
+details.card>summary{display:flex;gap:12px;align-items:center;padding:10px 12px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+.grip{cursor:grab;color:var(--mute);padding:4px 2px;user-select:none;font-size:15px;letter-spacing:-3px}
+.thumb{width:72px;height:54px;border-radius:9px;background:var(--p2);overflow:hidden;flex:none;display:grid;place-items:center;font-size:22px}
+.thumb img,.thumb video,.mthumb img,.mthumb video,.chip img,.chip video{width:100%;height:100%;object-fit:cover}
+.cmain{flex:1;min-width:0}
+.cl1{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:2px;font-size:13px}
+.ct{font:600 17px/1.3 var(--serif);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cs{color:var(--mute);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cm{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.tag{background:var(--soft);color:var(--acc);border-radius:20px;padding:0 10px;font-size:12px;font-weight:600}
+.star{background:var(--goldbg);color:var(--gold);border-radius:20px;padding:0 10px;font-size:12px;font-weight:700}
+.av{width:24px;height:24px;border-radius:50%;background:hsl(var(--h) 55% var(--avbg));color:hsl(var(--h) 60% var(--avfg));display:inline-grid;place-items:center;font-size:10.5px;font-weight:700;flex:none}
+.who{font-weight:600;color:hsl(var(--h) 60% var(--sl))}.tm{color:var(--mute);font-size:12.5px;font-variant-numeric:tabular-nums}
+.acts{display:flex;opacity:0;transition:.12s}
+details:hover>summary .acts,details[open]>summary .acts,details:focus-within>summary .acts{opacity:1}
+.acts button{border:0;background:none;min-width:30px;height:30px;border-radius:8px;color:var(--mute)}
+.acts button:hover{background:var(--soft);color:var(--acc)}.acts .del:hover{background:var(--goldbg);color:var(--bad)}
+.cbody{padding:16px 18px 18px;border-top:1px solid var(--line)}
+details.drop-above,.srow.drop-above{box-shadow:0 -3px 0 var(--acc)}details.drop-below,.srow.drop-below{box-shadow:0 3px 0 var(--acc)}
+.bar2{display:flex;gap:8px;margin-top:6px}
+/* пункти (Коротко, Анекдоти) */
+.srow{display:flex;gap:8px;align-items:flex-start;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:10px 8px 10px 6px;margin:0 0 10px}
+.srow .rw{flex:1;min-width:0}.srow .acts{opacity:.4}.srow:hover .acts,.srow:focus-within .acts{opacity:1}
+.sn{color:var(--mute);font-size:12px;width:18px;text-align:right;padding-top:9px}
+/* медіа */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;width:96px;height:78px;border-radius:10px;overflow:hidden;background:var(--p2);border:1px solid var(--line);display:grid;place-items:center}
+.chip .x,.chip .cv{position:absolute;top:3px;border:0;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;padding:0 6px;line-height:20px}
+.chip .x{right:3px}.chip .cv{left:3px}
+.chip .rb{position:absolute;left:0;right:0;bottom:0;background:var(--acc);color:#fff;font-size:11px;text-align:center}
+.addm{width:96px;height:78px;border:2px dashed var(--line);border-radius:10px;background:none;color:var(--mute)}.addm:hover{border-color:var(--acc);color:var(--acc)}
+/* тайл повідомлення */
+.tile{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:var(--p2);border:1px solid var(--line);border-radius:12px;padding:9px 12px}
+.tile:hover{border-color:var(--acc)}.tile.empty{border:2px dashed var(--line);justify-content:center;color:var(--acc);padding:14px;margin:0;background:none}
+.tile .tb{flex:1;min-width:0}.tile .tx{color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}.tile .chg{color:var(--acc);font-size:13px}
+/* перегляд, журнал */
+#pv{display:none;border-left:1px solid var(--line);background:#fff;min-width:0}.pv #pv{display:block}
+#pv iframe{width:100%;height:100%;border:0}
+#lg{background:var(--panel);border-top:1px solid var(--line)}
+#lg pre{margin:0;padding:8px 16px;height:150px;overflow:auto;font:12px/1.5 Consolas,monospace;display:none;white-space:pre-wrap}
+#lg.open pre{display:block}
+#lg button{border:0;background:none;width:100%;text-align:left;padding:6px 16px;color:var(--mute);font-size:13px}
+#toasts{position:fixed;left:50%;bottom:34px;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:99}
+.toast{background:#23262d;color:#fff;border-radius:12px;padding:9px 16px;box-shadow:0 8px 28px rgba(0,0,0,.35);display:flex;gap:14px;align-items:center;animation:up .2s}
+.toast button{border:0;background:none;color:#9db4ff;font-weight:600}
+@keyframes up{from{transform:translateY(8px);opacity:0}}
+/* діалоги */
+dialog{border:0;border-radius:18px;background:var(--panel);color:var(--ink);width:min(780px,92vw);padding:22px;box-shadow:0 24px 80px rgba(0,0,0,.4)}
+dialog::backdrop{background:rgba(15,17,22,.5);backdrop-filter:blur(2px)}
+dialog h3{margin:0 0 12px;font:600 21px var(--serif)}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;align-items:center}
+.diff{display:grid;grid-template-columns:24px 1fr 1fr;gap:12px;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px}
+.diff b{display:block;color:var(--mute);font-weight:500;font-size:12px}.diff div{white-space:pre-wrap;max-height:140px;overflow:auto}
+.diff .new{background:var(--soft);padding:6px 9px;border-radius:9px}
+/* вибір повідомлень */
+dialog.sheet{width:min(1040px,95vw);height:min(88vh,860px);padding:0;overflow:hidden}
+dialog.sheet[open]{display:flex;flex-direction:column}
+.sh{padding:18px 22px 10px;border-bottom:1px solid var(--line)}
+.sh h3{margin:0 0 10px;display:flex;align-items:center;gap:10px}.sh h3 .ro{font:400 13px Onest,sans-serif;flex:1}
+.srch{position:relative}.srch input{padding:11px 14px 11px 38px;font-size:15.5px;border-radius:12px}.srch::before{content:"🔍";position:absolute;left:12px;top:10px;font-size:15px}
+.chips2{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.pc{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:var(--panel);border-radius:20px;padding:2px 11px 2px 3px;font-size:13px}
+.pc.t{padding-left:11px}.pc:hover{border-color:var(--acc)}.pc.on{background:var(--soft);border-color:var(--acc);color:var(--acc);font-weight:600}
+.pc small{color:var(--mute)}
+.histo{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;align-items:end;height:46px}
+.histo button{border:0;background:var(--line);border-radius:4px 4px 0 0;min-height:3px;padding:0}.histo button:hover{background:var(--acc)}.histo button.on{background:var(--acc)}
+.hl{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;font-size:10.5px;color:var(--mute);text-align:center;margin-bottom:6px}
+.msgs{flex:1;overflow:auto;padding:12px 22px;background:var(--p2)}
+.grp{display:flex;gap:10px;margin:0 0 14px}.grp>.av{width:34px;height:34px;font-size:13px;margin-top:2px}
+.gb{display:flex;flex-direction:column;gap:4px;align-items:flex-start;min-width:0}
+.gh{display:flex;gap:8px;align-items:baseline}
+.bub{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:4px 14px 14px 14px;padding:7px 12px;max-width:640px;cursor:pointer;word-break:break-word;transition:.1s}
+.bub:hover{border-color:var(--acc);box-shadow:var(--sh)}
+.bub.on{background:var(--soft);border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.bub.on::after{content:"✓";position:absolute;right:8px;top:5px;color:var(--acc);font-weight:700}
+.bub.fwd{opacity:.65}.bub .bt{white-space:pre-wrap;padding-right:22px}.bub .tm{display:block;text-align:right;font-size:11px;margin-top:1px}
+.bub .rep{color:var(--mute);font-size:12.5px;border-left:3px solid var(--line);padding-left:8px;margin-bottom:4px}
+.bub .fw{color:var(--gold);font-size:12px;margin-bottom:3px}
+.bub mark{background:#ffd95a;color:#000;border-radius:3px;padding:0 1px}
+.usedb{display:inline-block;background:var(--goldbg);color:var(--gold);border-radius:20px;font-size:11px;padding:0 8px;margin-top:3px}
+.bub .ctx{position:absolute;right:6px;bottom:4px;border:0;background:var(--p2);border-radius:6px;opacity:0;font-size:12px;color:var(--mute)}.bub:hover .ctx{opacity:1}
+.mthumb{width:200px;height:140px;border-radius:9px;overflow:hidden;background:var(--p2);margin-bottom:5px}
+.more{display:block;margin:6px auto 16px}
+.flash{animation:fl 1.4s}@keyframes fl{0%,60%{box-shadow:0 0 0 3px var(--acc)}}
+.ft{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.tray{flex:1;display:flex;gap:6px;flex-wrap:wrap;min-width:0;max-height:64px;overflow:auto}
+.tray .fchip{display:inline-flex;gap:6px;align-items:center;background:var(--soft);color:var(--acc);border-color:transparent}.tray .fchip button{border:0;background:none;color:inherit;padding:0}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">📰</span>
+  <select id="date" aria-label="Випуск"></select>
+  <button id="newbtn" class="btn ghost">＋ Новий випуск</button>
+  <span id="st" data-s=""></span>
+  <span class="sp"></span>
+  <div class="pipe">
+    <button class="btn" data-step="export" title="Вивантажити чат за добу"><i>1</i>Експорт</button>
+    <button class="btn" data-step="generate" title="Модель пише газету"><i>2</i>Генерація</button>
+    <button class="btn pri" data-step="render" title="Зібрати HTML/PDF"><i>3</i>Рендер</button>
+  </div>
+  <label class="tgl" title="Без оптимізації медіа та PDF — швидше для перевірки"><input type="checkbox" id="quick" checked><span>⚡ Швидкий</span></label>
+  <button id="pvbtn" class="btn">👁 Перегляд</button>
+  <button id="save" class="btn ghost" title="Ctrl+S">Зберегти</button>
+</header>
+<div class="work" id="work">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+  <section id="pv"><iframe id="frame" title="Перегляд газети"></iframe></section>
+</div>
+<div id="lg"><button id="lgbtn">▸ Журнал кроків</button><pre id="log"></pre></div>
+<div id="toasts"></div>
+<dialog id="dlg"></dialog>
+<datalist id="senders"></datalist>
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+const api = () => pywebview.api;
+const getIn = (o, p) => p.split('.').filter(Boolean).reduce((a, k) => (a == null ? a : a[k]), o);
+const setIn = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => (a[k] ??= {}), o)[last] = v; };
+const join = (a, b) => (a ? a + '.' + b : b);
+const plain = s => String(s ?? '').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+const hue = s => [...String(s)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const avatar = name => el('span', { class: 'av', style: `--h:${hue(name)}` }, (name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase());
+const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('uk-UA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+
+let S, P, date, blocks = [], cur = null, dirty = false, commitFn = null, chain = null, running = null, MSG = [], MSGMAP = new Map(), SENDERS = [], saveTimer = null;
+const mediaCache = {};
+
+// ── статус, автозбереження, підказки ──
+function setStatus(s) { const e = $('#st'); e.dataset.s = s; e.textContent = { saved: '✓ Збережено', dirty: '● Зміни…', saving: 'Зберігаю…', err: '⚠ Не збережено', '': '' }[s]; }
+function touch() { commitFn?.(); dirty = true; setStatus('dirty'); clearTimeout(saveTimer); saveTimer = setTimeout(() => save(), 1800); }
+function toast(msg, action, cb) {
+  const t = el('div', { class: 'toast' }, msg, action ? el('button', { onclick: () => { cb(); t.remove(); } }, action) : null);
+  $('#toasts').append(t); setTimeout(() => t.remove(), action ? 7000 : 2600);
+}
+async function save() {
+  if (!P) return true;
+  clearTimeout(saveTimer); setStatus('saving');
+  const r = await api().save(date, P);
+  if (r?.ok) { dirty = false; setStatus('saved'); return true; }
+  setStatus('err'); return false;
+}
+
+// ── блоки: зі схеми + усе, чого схема не знає, як сирий JSON ──
+function buildBlocks() {
+  const covered = new Set();
+  for (const b of S.blocks) { covered.add(b.path); if (b.head) covered.add(b.head); (b.fields || []).forEach(f => covered.add(join(b.path, f.key))); }
+  const skip = new Set(['date', 'model', 'generated_at', 'content']), raw = [];
+  const add = p => { if (!covered.has(p)) raw.push({ id: 'raw:' + p, title: p, path: p, raw: true, icon: '🧩' }); };
+  Object.keys(P).filter(k => !skip.has(k)).forEach(add);
+  Object.keys(P.content || {}).forEach(k => add('content.' + k));
+  blocks = [...S.blocks, ...raw];
+}
+function count(b) {
+  if (b.raw || !(b.list || b.strings)) return null;
+  const a = getIn(P, b.path); return (Array.isArray(a) ? a.length : 0) + (b.head && getIn(P, b.head) ? 1 : 0);
+}
+function renderNav() {
+  const nav = $('#nav'); nav.replaceChildren();
+  const mk = b => { const n = count(b); return el('button', { class: b.id === cur ? 'on' : '', onclick: () => open(b.id) },
+    el('span', { class: 'ic' }, b.icon || '•'), el('span', { class: 'nt' }, b.title), n != null ? el('span', { class: 'cnt' }, n) : null); };
+  blocks.filter(b => !b.raw).forEach(b => nav.append(mk(b)));
+  const raws = blocks.filter(b => b.raw);
+  if (raws.length) { nav.append(el('h4', {}, 'Інші дані')); raws.forEach(b => nav.append(mk(b))); }
+  nav.append(el('div', { class: 'keys' }, el('kbd', {}, 'Ctrl+S'), ' зберегти', el('br'), el('kbd', {}, 'Ctrl+B'), ' жирний · ', el('kbd', {}, 'Ctrl+I'), ' курсив', el('br'), 'Зміни зберігаються самі'));
+}
+function open(id) { cur = id; renderNav(); renderMain(); }
+const emptyState = (icon, text, ...more) => el('div', { class: 'empty' }, el('b', {}, icon), text, ...more);
+
+function renderMain() {
+  commitFn = null;
+  const b = blocks.find(x => x.id === cur), main = $('#main'), page = el('div', { class: 'page' });
+  main.replaceChildren(page); main.scrollTop = 0;
+  page.append(el('h2', {}, (b.icon ? b.icon + ' ' : '') + b.title));
+  page.append(el('p', { class: 'hint' }, b.hint || (b.raw ? 'Дані, яких немає в схемі шаблону. Редагуй обережно — це сирий JSON.' : '')));
+  if (b.raw) return page.append(rawEditor(b));
+  if (b.head) {
+    const arr = [getIn(P, b.head), ...(getIn(P, b.path) || [])].filter(Boolean);
+    commitFn = () => commitHead(b, arr);
+    return page.append(listUI(arr, b, b.path, null));
+  }
+  const node = b.path ? getIn(P, b.path) : P;
+  if (node === undefined && b.create !== undefined) {
+    return page.append(emptyState('✨', 'Цього блока ще немає у випуску.', el('div', { style: 'margin-top:10px' },
+      el('button', { class: 'btn pri', onclick: () => { setIn(P, b.path, structuredClone(b.create)); touch(); renderNav(); renderMain(); } }, 'Створити блок'))));
+  }
+  if (node === undefined) return page.append(emptyState('🫥', 'У цьому випуску немає даних для блока.'));
+  if (b.strings) return page.append(stringsUI(node, b));
+  if (b.list) return page.append(listUI(node, b, b.path, null));
+  page.append(el('div', { class: 'form' }, b.fields.map(f => field(node, f, b.path))));
+}
+// Перша новина = головна (content.headline), решта = content.articles — так їх очікують generate/render.
+function commitHead(b, arr) {
+  const oldH = getIn(P, b.head);
+  arr.forEach((it, i) => {
+    if (i === 0) { if (it !== oldH) it.rubric = 'Головне'; it.id = 'headline'; if (it.lead) it.subtitle = it.lead; }
+    else { if (it === oldH) it.rubric = 'Новини'; if (!it.id || it.id === 'headline') it.id = it.slug = 'article-' + (Date.now() % 100000) + '-' + i; }
+  });
+  setIn(P, b.head, arr[0]); setIn(P, b.path, arr.slice(1));
+}
+function rerender() {
+  const m = $('#main'), top = m.scrollTop, st = [...m.querySelectorAll('details')].map(d => d.open);
+  renderMain(); m.querySelectorAll('details').forEach((d, i) => d.open = !!st[i]); m.scrollTop = top;
+}
+
+// ── поля ──
+function field(node, f, ctx) {
+  const val = getIn(node, f.key), set = v => { setIn(node, f.key, v); touch(); };
+  const wrap = (c, extra) => el('div', { class: 'f', style: f.span ? `grid-column:span ${f.span}` : null }, el('div', { class: 'lab' }, f.label || f.key, extra), c);
+  if (f.type === 'list') {
+    let arr = getIn(node, f.key); if (!Array.isArray(arr)) { arr = []; setIn(node, f.key, arr); }
+    return wrap(listUI(arr, f, join(ctx, f.key), node));
+  }
+  if (f.type === 'message') return messageField(node, f);
+  if (f.type === 'media') return wrap(mediaField(node, f));
+  if (f.type === 'rich' || f.type === 'textarea')
+    return wrap(richEditor(val, set, { compact: f.type === 'textarea', ph: f.type === 'rich' ? 'Починай писати…' : 'Текст…' }));
+  if (f.type === 'readonly') return wrap(el('span', { class: 'ro' }, String(val ?? '')));
+  if (f.type === 'select')
+    return wrap(el('select', { onchange: e => set(e.target.value) }, (f.options || []).map(o => el('option', { value: o, selected: o === val }, o))));
+  // text | tag | sender: звичайний рядок (заголовки без форматування)
+  const inp = el('input', { type: 'text', list: f.type === 'sender' ? 'senders' : null }); inp.value = val ?? '';
+  const cnt = f.max ? el('span', { class: 'c2' }) : null;
+  const upd = () => { if (cnt) { const n = inp.value.length; cnt.textContent = `${n}/${f.max}`; cnt.classList.toggle('over', n > f.max); } };
+  inp.addEventListener('input', () => { set(inp.value); upd(); }); upd();
+  if (f.type !== 'tag') return wrap(inp, cnt);
+  const known = new Set(f.options || []);
+  (function walk(o) { if (Array.isArray(o)) o.forEach(walk); else if (o && typeof o === 'object') { if (typeof o[f.key] === 'string' && o[f.key]) known.add(o[f.key]); Object.values(o).forEach(walk); } })(P.content);
+  known.delete('Головне');
+  const sug = el('div', { class: 'sugg' }, [...known].slice(0, 9).map(t => el('button', { type: 'button', onclick: () => { inp.value = t; set(t); } }, t)));
+  return wrap(el('div', {}, inp, sug), cnt);
+}
+
+// ── WYSIWYG: у JSON лишається звичайний текст; **жирний**, *курсив*, абзац = порожній рядок ──
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const toHtml = t => (t || '').split(/\n+/).filter(p => p.trim()).map(p => '<p>' + esc(p)
+  .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)/g, '<em>$1</em>') + '</p>').join('') || '<p><br></p>';
+function inl(n) {
+  if (n.nodeType === 3) return n.nodeValue.replace(/\u00a0/g, ' ');
+  if (n.nodeName === 'BR') return '\n';
+  const s = [...n.childNodes].map(inl).join(''), m = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
+  if (!m[2]) return s;
+  if (/^(STRONG|B)$/.test(n.nodeName)) return m[1] + '**' + m[2] + '**' + m[3];
+  if (/^(EM|I)$/.test(n.nodeName)) return m[1] + '*' + m[2] + '*' + m[3];
+  return s;
+}
+const toText = ed => [...ed.childNodes].map(inl).map(s => s.trim()).filter(Boolean).join('\n\n');
+// compact — для коротких текстів: панель з'являється лише у фокусі; onEnter — Enter створює наступний пункт
+function richEditor(val, onChange, o = {}) {
+  const ed = el('div', { class: 'rich', contenteditable: 'true', spellcheck: 'true', 'data-ph': o.ph || 'Текст…' });
+  ed.innerHTML = toHtml(val);
+  const mark = () => ed.toggleAttribute('data-empty', !ed.textContent.trim());
+  const sync = () => { mark(); onChange(toText(ed)); };
+  const tb = (txt, cmd, tip) => el('button', { type: 'button', title: tip, onmousedown: e => e.preventDefault(), onclick: () => { ed.focus(); document.execCommand(cmd); sync(); } }, txt);
+  ed.addEventListener('input', sync);
+  ed.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, e.clipboardData.getData('text/plain')); });
+  if (o.onEnter) ed.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); o.onEnter(); } });
+  mark();
+  const w = el('div', { class: 'rw' + (o.compact ? ' compact' : '') },
+    el('div', { class: 'bar' }, tb(el('b', {}, 'B'), 'bold', 'Жирний · Ctrl+B'), tb(el('i', {}, 'I'), 'italic', 'Курсив · Ctrl+I'), tb('↶', 'undo', 'Скасувати'), tb('↷', 'redo', 'Повторити')), ed);
+  w.focusEditor = () => ed.focus();
+  return w;
+}
+
+// ── поле «повідомлення з чату»: картка з автором/часом/текстом, по кліку — вибір ──
+function messageField(node, f) {
+  const k = p => Object.keys(f.map).find(x => f.map[x] === p), s = node[k('sender')];
+  const onPick = ([m]) => { for (const [key, prop] of Object.entries(f.map)) node[key] = m[prop]; touch(); rerender(); };
+  const b = s
+    ? el('button', { type: 'button', class: 'tile', onclick: () => pickMessages({}, onPick) }, avatar(s),
+        el('div', { class: 'tb' }, el('div', {}, el('b', { class: 'who', style: `--h:${hue(s)}` }, s), el('span', { class: 'tm' }, '  ' + (node[k('time')] || ''))), el('div', { class: 'tx' }, plain(node[k('text')]))),
+        el('span', { class: 'chg' }, 'Змінити'))
+    : el('button', { type: 'button', class: 'tile empty', onclick: () => pickMessages({}, onPick) }, '＋ Обрати повідомлення з чату');
+  return el('div', { class: 'f', style: f.span ? `grid-column:span ${f.span}` : null }, el('div', { class: 'lab' }, f.label || f.key), b);
+}
+
+// ── перетягування (спільне для карток і пунктів) ──
+let drag = null;
+function sortable(box, i, grip, target, img, move) {
+  const clear = () => box.querySelectorAll('.drop-above,.drop-below').forEach(x => x.classList.remove('drop-above', 'drop-below'));
+  grip.draggable = true;
+  grip.addEventListener('dragstart', e => { drag = { box, i }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); e.dataTransfer.setDragImage(img, 12, 12); });
+  grip.addEventListener('dragend', () => { drag = null; clear(); });
+  target.addEventListener('dragover', e => {
+    if (!drag || drag.box !== box) return; e.preventDefault();
+    const r = target.getBoundingClientRect(), up = e.clientY < r.top + r.height / 2;
+    target.classList.toggle('drop-above', up); target.classList.toggle('drop-below', !up);
+  });
+  target.addEventListener('dragleave', () => target.classList.remove('drop-above', 'drop-below'));
+  target.addEventListener('drop', e => {
+    if (!drag || drag.box !== box) return; e.preventDefault();
+    const r = target.getBoundingClientRect(); let to = e.clientY < r.top + r.height / 2 ? i : i + 1;
+    const from = drag.i; if (from < to) to--; drag = null; clear(); move(from, to);
+  });
+}
+const actBtn = (txt, tip, fn, cls = '') => el('button', { type: 'button', class: cls, title: tip, onclick: e => { e.preventDefault(); e.stopPropagation(); fn(); } }, txt);
+const stopToggle = e => { e.preventDefault(); e.stopPropagation(); };
+
+// ── списки об'єктів: згорнута картка (мініатюра, рубрика, заголовок, уривок) → розгортається у форму ──
+function listUI(arr, cfg, path, owner, openLast = false) {
+  const box = el('div'), redo = (last = false) => box.replaceWith(listUI(arr, cfg, path, owner, last));
+  const changed = () => { if (cfg.range && owner && arr.length) owner[cfg.range] = `${arr[0].time} – ${arr[arr.length - 1].time}`; touch(); renderNav(); };
+  const pathOf = i => cfg.head ? (i === 0 ? cfg.head : `${path}.${i - 1}`) : `${path}.${i}`;
+  const move = (from, to) => { if (to < 0 || to >= arr.length || to === from) return; arr.splice(to, 0, arr.splice(from, 1)[0]); changed(); redo(); };
+  const fresh = () => JSON.parse(JSON.stringify(cfg.new || {}).replaceAll('{n}', Date.now() % 100000));
+  const remove = i => {
+    if (cfg.head && arr.length === 1) return toast('У випуску має лишитися хоча б одна новина');
+    const snap = [...arr]; arr.splice(i, 1); changed(); redo();
+    toast('Видалено', 'Скасувати', () => { arr.splice(0, arr.length, ...snap); changed(); rerender(); });
+  };
+  const dup = i => {
+    const c = JSON.parse(JSON.stringify(arr[i]));
+    if ('id' in c) c.id = c.slug = 'article-' + (Date.now() % 100000);
+    if (cfg.head && i === 0) c.rubric = 'Новини';
+    arr.splice(i + 1, 0, c); changed(); redo(); toast('Копію створено');
+  };
+  arr.forEach((it, i) => {
+    const th = cfg.item_cover ? el('div', { class: 'thumb' }) : null;
+    const fillThumb = () => {
+      const id = (it[cfg.item_cover] || [])[0]; th.replaceChildren(); delete th.dataset.id;
+      if (id) { th.dataset.id = id; io.observe(th); } else th.textContent = '📰';
+    };
+    const tTag = el('span', { class: 'tag' }), tWho = el('span', { style: 'display:inline-flex;gap:6px;align-items:center' }), tTime = el('span', { class: 'tm' });
+    const tTitle = el('div', { class: 'ct' }), tSub = el('div', { class: 'cs' }), tMeta = el('div', { class: 'cm' });
+    const paint = () => {
+      tTitle.textContent = plain(it[cfg.item_title]) || '(без назви)';
+      tSub.textContent = cfg.item_sub ? (plain(it[cfg.item_sub]) || plain(it.body)) : '';
+      tTag.textContent = cfg.item_tag ? it[cfg.item_tag] || '' : ''; tTag.hidden = !tTag.textContent;
+      if (cfg.item_who) { tWho.replaceChildren(avatar(it[cfg.item_who]), el('b', { class: 'who', style: `--h:${hue(it[cfg.item_who] || '')}` }, it[cfg.item_who] || '—')); }
+      tTime.textContent = cfg.item_time ? it[cfg.item_time] || '' : '';
+      const w = plain(it.body).split(' ').filter(Boolean).length; const m10 = w % 10, m100 = w % 100; tMeta.textContent = w ? `${w} ${m10 === 1 && m100 !== 11 ? 'слово' : m10 > 1 && m10 < 5 && (m100 < 10 || m100 > 19) ? 'слова' : 'слів'}` : '';
+    };
+    paint(); if (th) fillThumb();
+    const grip = el('span', { class: 'grip', title: 'Перетягни, щоб змінити порядок', onclick: stopToggle }, '⋮⋮');
+    const sum = el('summary', {}, grip, th,
+      el('div', { class: 'cmain' }, el('div', { class: 'cl1' }, cfg.head && i === 0 ? el('span', { class: 'star' }, '★ Новина дня') : null, cfg.item_tag && !(cfg.head && i === 0) ? tTag : null, cfg.item_who ? tWho : null, cfg.item_time ? tTime : null), tTitle, cfg.item_sub ? tSub : null),
+      tMeta,
+      el('div', { class: 'acts' }, cfg.regen ? actBtn('✨', 'Перегенерувати моделлю', () => regenUI(pathOf(i), cfg.fields)) : null,
+        actBtn('⧉', 'Дублювати', () => dup(i)), actBtn('↑', 'Вгору', () => move(i, i - 1)), actBtn('↓', 'Вниз', () => move(i, i + 1)), actBtn('✕', 'Видалити', () => remove(i), 'del')));
+    const body = el('div', { class: 'cbody form' }, (cfg.fields || []).map(f => field(it, f, `${path}.${i}`)));
+    body.addEventListener('input', paint);
+    const det = el('details', { class: 'card', open: openLast && i === arr.length - 1 }, sum, body);
+    det.addEventListener('mediachange', () => th && fillThumb());
+    sortable(box, i, grip, det, sum, move);
+    box.append(det);
+  });
+  if (!arr.length) box.append(emptyState(cfg.map ? '💬' : '🗒️', 'Тут поки порожньо.'));
+  const bar = el('div', { class: 'bar2' });
+  if (cfg.map) {
+    const idKey = Object.keys(cfg.map).find(k => cfg.map[k] === 'id');
+    bar.append(el('button', { class: 'btn pri', onclick: () => pickMessages({ multi: true, used: new Set(idKey ? arr.map(x => x[idKey]) : []) }, ms => {
+      ms.forEach(m => { const o = fresh(); for (const [k, p] of Object.entries(cfg.map)) o[k] = m[p]; arr.push(o); });
+      changed(); redo(true);
+    }) }, '＋ З чату'));
+  }
+  if (cfg.new) bar.append(el('button', { class: 'btn', onclick: () => { arr.push(fresh()); changed(); redo(true); } }, cfg.map ? '＋ Порожня' : '＋ Додати'));
+  box.append(bar);
+  return box;
+}
+
+// ── список рядків (Коротко, Анекдоти): WYSIWYG, Enter — наступний пункт, перетягування ──
+function stringsUI(arr, cfg = {}, focusIdx = -1) {
+  const box = el('div'), redo = f => box.replaceWith(stringsUI(arr, cfg, f));
+  const changed = () => { touch(); renderNav(); };
+  const move = (from, to) => { if (to < 0 || to >= arr.length || to === from) return; arr.splice(to, 0, arr.splice(from, 1)[0]); changed(); redo(); };
+  const add = at => { arr.splice(at, 0, ''); changed(); redo(at); };
+  arr.forEach((s, i) => {
+    const ed = richEditor(s, v => { arr[i] = v; touch(); }, { compact: true, ph: 'Новий пункт…', onEnter: () => add(i + 1) });
+    const grip = el('span', { class: 'grip', title: 'Перетягни', onclick: stopToggle }, '⋮⋮');
+    const row = el('div', { class: 'srow' }, el('span', { class: 'sn' }, i + 1), grip, ed, el('div', { class: 'acts' }, actBtn('✕', 'Видалити', () => {
+      const snap = [...arr]; arr.splice(i, 1); changed(); redo();
+      toast('Видалено', 'Скасувати', () => { arr.splice(0, arr.length, ...snap); changed(); rerender(); });
+    }, 'del')));
+    sortable(box, i, grip, row, row, move);
+    box.append(row);
+    if (i === focusIdx) queueMicrotask(() => ed.focusEditor());
+  });
+  if (!arr.length) box.append(emptyState('⚡', 'Поки жодного пункту.'));
+  box.append(el('div', { class: 'bar2' }, el('button', { class: 'btn pri', onclick: () => add(arr.length) }, '＋ Додати пункт')));
+  return box;
+}
+
+// ── сирі дані ──
+function rawEditor(b) {
+  const ta = el('textarea', { spellcheck: 'false', style: 'width:100%;min-height:55vh;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--panel);color:var(--ink);font:12.5px/1.55 Consolas,monospace' });
+  ta.value = JSON.stringify(getIn(P, b.path), null, 2) ?? '';
+  ta.addEventListener('input', () => { try { setIn(P, b.path, JSON.parse(ta.value)); ta.classList.remove('bad'); touch(); } catch { ta.classList.add('bad'); } });
+  return ta;
+}
+
+// ── медіа ──
+async function getMedia(id) { mediaCache[date] ??= {}; return (mediaCache[date][id] ??= api().media_get(date, id)); }
+function mediaEl(m) {
+  if (!m) return el('small', {}, '—');
+  if (m.kind === 'gif' || m.kind === 'video_sticker') return el('video', { src: m.data, autoplay: true, loop: true, muted: true, playsinline: true });
+  if (m.kind === 'animated_sticker') return el('span', {}, m.emoji || '🙂');
+  return el('img', { src: m.data, alt: '' });
+}
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; io.unobserve(e.target);
+  getMedia(e.target.dataset.id).then(m => e.target.prepend(mediaEl(m)));
+}), { rootMargin: '300px' });
+const lazyChip = (id, cls = 'chip', ...kids) => { const c = el('div', { class: cls, 'data-id': id }, ...kids); io.observe(c); return c; };
+
+function mediaField(node, f) {
+  const ids = node[f.key] ||= [], box = el('div', { class: 'chips' });
+  const redo = () => { const n = mediaField(node, f); box.replaceWith(n); n.dispatchEvent(new Event('mediachange', { bubbles: true })); };
+  ids.forEach((id, i) => box.append(lazyChip(id, 'chip',
+    el('button', { type: 'button', class: 'x', title: 'Прибрати', onclick: () => { ids.splice(i, 1); touch(); redo(); } }, '✕'),
+    i ? el('button', { type: 'button', class: 'cv', title: 'Зробити обкладинкою', onclick: () => { ids.unshift(ids.splice(i, 1)[0]); touch(); redo(); } }, '★') : el('span', { class: 'rb' }, 'обкладинка'))));
+  box.append(el('button', { type: 'button', class: 'addm', onclick: () => pickMessages({ media: true }, ([m]) => { if (!ids.includes(m.media_id)) { ids.push(m.media_id); touch(); redo(); } }) }, '＋ Фото'));
+  return box;
+}
+
+// ── вибір повідомлень: чат-стрічка, активність за годинами, учасники, пошук, контекст ──
+function hl(text, q) {
+  if (!q) return text;
+  return text.split(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i')).map((p, i) => i % 2 ? el('mark', {}, p) : p);
+}
+function pickMessages(opt, done) {
+  const d = $('#dlg'); d.className = 'sheet';
+  const st = { q: '', who: '', hour: null, media: !!opt.media, start: 0, limit: 250 }, chosen = new Map(), used = opt.used || new Set();
+  const counts = new Map(); MSG.forEach(m => counts.set(m.sender, (counts.get(m.sender) || 0) + 1));
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const hours = Array(24).fill(0); MSG.forEach(m => { if (!opt.media || (m.media_id && !m.fwd)) hours[+m.time.slice(0, 2)]++; });
+  const q = el('input', { type: 'text', placeholder: 'Шукай за словом або автором…', oninput: e => { st.q = e.target.value.trim().toLowerCase(); st.start = 0; draw(); } });
+  const chips = el('div', { class: 'chips2' }), histo = el('div', { class: 'histo' }), hlab = el('div', { class: 'hl' }, hours.map((_, h) => el('span', {}, h % 3 ? '' : h)));
+  const list = el('div', { class: 'msgs' }), tray = el('div', { class: 'tray' }), count = el('span', { class: 'ro' });
+  const go = el('button', { class: 'btn pri', disabled: true, onclick: () => { d.close(); done([...chosen.values()]); } }, 'Додати');
+  const rows = () => MSG.filter(m => (!st.media || (m.media_id && !m.fwd)) && (!st.who || m.sender === st.who) && (st.hour == null || +m.time.slice(0, 2) === st.hour)
+    && (!st.q || m.text.toLowerCase().includes(st.q) || m.sender.toLowerCase().includes(st.q)));
+  const upTray = () => {
+    tray.replaceChildren(...[...chosen.values()].map(m => el('span', { class: 'fchip' }, `${m.time} ${m.sender}: ${plain(m.text).slice(0, 22)}`,
+      el('button', { onclick: () => { chosen.delete(m.id); upTray(); draw(); } }, '✕'))));
+    go.disabled = !chosen.size; go.textContent = chosen.size ? `Додати (${chosen.size})` : 'Додати';
+  };
+  const pick = m => { if (!opt.multi) { d.close(); return done([m]); } chosen.has(m.id) ? chosen.delete(m.id) : chosen.set(m.id, m); upTray(); draw(true); };
+  const focusOn = id => {
+    st.q = ''; q.value = ''; st.who = ''; st.hour = null; st.media = !!opt.media;
+    st.start = Math.max(0, rows().findIndex(m => m.id === id) - 15); draw();
+    const t = list.querySelector(`[data-id="${CSS.escape(String(id))}"]`); t?.scrollIntoView({ block: 'center' }); t?.classList.add('flash');
+  };
+  const bubble = m => {
+    const r = m.reply && MSGMAP.get(m.reply), filtered = st.q || st.who || st.hour != null;
+    return el('div', { class: 'bub' + (chosen.has(m.id) ? ' on' : '') + (m.fwd ? ' fwd' : ''), 'data-id': m.id, onclick: () => pick(m) },
+      r ? el('div', { class: 'rep' }, `↪ ${r.sender}: ${plain(r.text).slice(0, 70)}`) : null,
+      m.fwd ? el('div', { class: 'fw' }, `пересл. з «${m.fwd}»`) : null,
+      m.media_id ? lazyChip(m.media_id, 'mthumb') : null,
+      el('div', { class: 'bt' }, hl(m.text, st.q)), el('span', { class: 'tm' }, m.time),
+      used.has(m.id) ? el('span', { class: 'usedb' }, 'вже в газеті') : null,
+      filtered ? el('button', { class: 'ctx', title: 'Показати в контексті чату', onclick: e => { e.stopPropagation(); focusOn(m.id); } }, '⤢ контекст') : null);
+  };
+  function draw(keepScroll) {
+    const top0 = list.scrollTop, rs = rows(), view = rs.slice(st.start, st.start + st.limit), out = [];
+    let prev = null, grp = null;
+    if (st.start > 0) out.push(el('button', { class: 'btn more', onclick: () => { st.start = Math.max(0, st.start - 250); draw(); } }, '↑ Показати раніші'));
+    view.forEach(m => {
+      if (!grp || prev.sender !== m.sender) {
+        grp = el('div', { class: 'grp' }, avatar(m.sender), el('div', { class: 'gb' }, el('div', { class: 'gh' }, el('b', { class: 'who', style: `--h:${hue(m.sender)}` }, m.sender), el('span', { class: 'tm' }, m.time))));
+        out.push(grp);
+      }
+      prev = m; grp.lastChild.append(bubble(m));
+    });
+    if (st.start + st.limit < rs.length) out.push(el('button', { class: 'btn more', onclick: () => { st.start += 250; draw(); list.scrollTop = 0; } }, `↓ Показати далі (ще ${rs.length - st.start - st.limit})`));
+    if (!rs.length) out.push(emptyState('🔍', 'Нічого не знайдено. Спробуй інше слово або зніми фільтри.'));
+    list.replaceChildren(...out); if (keepScroll) list.scrollTop = top0;
+    count.textContent = `${rs.length} повідомлень`;
+    chips.replaceChildren(
+      el('button', { class: 'pc t' + (st.who ? '' : ' on'), onclick: () => { st.who = ''; st.start = 0; draw(); } }, 'Усі'),
+      ...top.map(([n, c]) => el('button', { class: 'pc' + (st.who === n ? ' on' : ''), onclick: () => { st.who = st.who === n ? '' : n; st.start = 0; draw(); } }, avatar(n), n, el('small', {}, c))),
+      ...(opt.media ? [] : [el('button', { class: 'pc t' + (st.media ? ' on' : ''), onclick: () => { st.media = !st.media; st.start = 0; draw(); } }, '🖼 З медіа')]));
+    const mx = Math.max(...hours, 1);
+    histo.replaceChildren(...hours.map((n, h) => el('button', { class: st.hour === h ? 'on' : '', style: `height:${Math.max(6, n / mx * 100)}%`, title: `${h}:00–${h}:59 · ${n} повідомлень`,
+      onclick: () => { st.hour = st.hour === h ? null : h; st.start = 0; draw(); } })));
+  }
+  d.replaceChildren(
+    el('div', { class: 'sh' }, el('h3', {}, opt.media ? 'Обери ілюстрацію' : opt.multi ? 'Обери повідомлення' : 'Обери повідомлення', count, el('button', { class: 'btn ghost', onclick: () => d.close() }, '✕')),
+      el('div', { class: 'srch' }, q), chips, histo, hlab),
+    list,
+    el('div', { class: 'ft' }, opt.multi ? tray : el('span', { class: 'ro', style: 'flex:1' }, 'Клікни на повідомлення — воно одразу підставиться.'),
+      el('button', { class: 'btn', onclick: () => d.close() }, 'Закрити'), ...(opt.multi ? [go] : [])));
+  d.showModal(); draw(); q.focus();
+}
+
+// ── перегенерація однієї новини ──
+async function regenUI(path, fields) {
+  if (!(await save())) return;
+  const d = $('#dlg'); d.className = '';
+  const hint = el('input', { type: 'text', placeholder: 'Побажання (необов’язково): «коротше», «більше цитат», «без грубості»…' });
+  const go = el('button', { class: 'btn pri', onclick: run }, '✨ Згенерувати');
+  d.replaceChildren(el('h3', {}, 'Перегенерувати новину'), hint, el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => d.close() }, 'Скасувати'), go));
+  d.showModal(); hint.focus();
+  async function run() {
+    go.disabled = true; go.textContent = 'Модель пише…';
+    const r = await api().regen(date, path, hint.value);
+    if (r.error) { go.disabled = false; go.textContent = 'Спробувати ще'; d.insertBefore(el('p', { style: 'color:var(--bad)' }, r.error), hint); return; }
+    const labels = Object.fromEntries((fields || []).map(f => [f.key, f.label]));
+    const keys = Object.keys(r.new).filter(k => JSON.stringify(r.new[k]) !== JSON.stringify(r.old[k]) && k !== 'cover_media_id');
+    const show = v => Array.isArray(v) ? `${v.length} шт.` : String(v ?? '');
+    const rowsEl = keys.map(k => el('div', { class: 'diff' }, el('input', { type: 'checkbox', checked: true, 'data-k': k }),
+      el('div', {}, el('b', {}, (labels[k] || k) + ' — було'), show(r.old[k])), el('div', { class: 'new' }, el('b', {}, 'стало'), show(r.new[k]))));
+    d.replaceChildren(el('h3', {}, 'Що прийняти?'), ...(rowsEl.length ? rowsEl : [emptyState('🤷', 'Модель нічого не змінила.')]),
+      el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => d.close() }, 'Відхилити'),
+        el('button', { class: 'btn pri', onclick: () => {
+          const node = getIn(P, path);
+          d.querySelectorAll('input[data-k]:checked').forEach(c => { node[c.dataset.k] = r.new[c.dataset.k]; });
+          touch(); d.close(); rerender();
+        } }, 'Застосувати вибране')));
+  }
+}
+
+// ── кроки конвеєра, перегляд ──
+const logEl = $('#log');
+const setRun = (step, on) => document.querySelectorAll('[data-step]').forEach(b => { b.disabled = on; b.classList.toggle('run', on && b.dataset.step === step); });
+window.EDITOR = {
+  log(line) { logEl.append(line + '\n'); logEl.scrollTop = logEl.scrollHeight; $('#lg').classList.add('open'); },
+  async done(step, rc) {
+    setRun(step, false);
+    this.log(rc === 0 ? `— ${step}: готово —` : `— ${step}: помилка (код ${rc}) —`);
+    toast(rc === 0 ? `✓ ${step}: готово` : `⚠ ${step}: помилка, дивись журнал`);
+    const run = running, next = chain; chain = null;
+    if (rc !== 0 || !run) return;
+    if (next) return next();
+    await refreshDates(run.date);
+    if (step === 'generate') await load(run.date, true);
+    if (step === 'render') { $('#work').classList.add('pv'); $('#pvbtn').classList.add('on'); await showPreview(); }
+  },
+};
+async function showPreview() {
+  const html = await api().preview(date);
+  $('#frame').srcdoc = html || '<p style="font:15px sans-serif;padding:24px">Ще немає зібраної газети. Натисни «Рендер».</p>';
+}
+async function runStep(step, d) {
+  if (dirty && !(await save())) return;
+  setRun(step, true); logEl.textContent = ''; EDITOR.log(`— ${step} ${d} —`);
+  running = { step, date: d };
+  const r = await api().run(step, d, $('#quick').checked);
+  if (r.error) { EDITOR.log(r.error); setRun(step, false); }
+}
+document.querySelectorAll('[data-step]').forEach(b => b.addEventListener('click', () => {
+  const step = b.dataset.step; if (!date) return;
+  if (step === 'generate' && !confirm('Генерація перезапише весь випуск, зокрема ручні правки.\nПоточну версію збережемо в data/backups/. Продовжити?')) return;
+  runStep(step, date);
+}));
+$('#save').onclick = save;
+$('#pvbtn').onclick = () => { const w = $('#work'), on = w.classList.toggle('pv'); $('#pvbtn').classList.toggle('on', on); if (on) showPreview(); };
+$('#lgbtn').onclick = () => { const o = $('#lg').classList.toggle('open'); $('#lgbtn').textContent = (o ? '▾' : '▸') + ' Журнал кроків'; };
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); } });
+
+// ── новий випуск: дата → (експорт чату, якщо його ще немає) → порожній випуск або генерація моделлю ──
+$('#newbtn').onclick = () => {
+  const d = $('#dlg'); d.className = '';
+  const inp = el('input', { type: 'date', value: new Date().toISOString().slice(0, 10) });
+  const make = gen => async () => {
+    const dt = inp.value; if (!dt) return;
+    if (dirty && !(await save())) return;
+    d.close();
+    const have = (await api().dates()).find(x => x.date === dt);
+    const proceed = async () => {
+      if (gen) return runStep('generate', dt);
+      const r = await api().new_issue(dt);
+      if (r.error) return toast(r.error);
+      await refreshDates(dt); await load(dt);
+    };
+    if (have?.paper && !gen) return load(dt);
+    if (have?.chat) return proceed();
+    chain = proceed; runStep('export', dt);
+  };
+  d.replaceChildren(el('h3', {}, 'Новий випуск'), el('div', { class: 'lab' }, 'Дата випуску'), inp,
+    el('p', { class: 'ro' }, 'Якщо переписку за цю дату ще не вивантажено, спершу виконається експорт.'),
+    el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => d.close() }, 'Скасувати'),
+      el('button', { class: 'btn', onclick: make(false) }, 'Порожній — заповню сам'), el('button', { class: 'btn pri', onclick: make(true) }, '✨ Згенерувати моделлю')));
+  d.showModal();
+};
+
+async function refreshDates(sel) {
+  const ds = await api().dates();
+  $('#date').replaceChildren(...ds.map(x => el('option', { value: x.date }, fmtDate(x.date) + (x.paper ? '' : x.chat ? ' · без газети' : ''))));
+  if (sel) $('#date').value = sel;
+  return ds;
+}
+async function load(d, keep = false) {
+  clearTimeout(saveTimer); date = d; $('#date').value = d;
+  P = await api().load(d);
+  MSG = await api().messages(d); MSGMAP = new Map(MSG.map(m => [m.id, m]));
+  SENDERS = [...new Set(MSG.map(m => m.sender))].sort();
+  $('#senders').replaceChildren(...SENDERS.map(s => el('option', { value: s })));
+  dirty = false; setStatus('');
+  if (!P) {
+    blocks = []; renderNav();
+    $('#main').replaceChildren(el('div', { class: 'page' }, el('h2', {}, fmtDate(d)), emptyState('🗞️', 'Для цієї дати ще немає газети.',
+      el('p', {}, 'Натисни «Експорт» → «Генерація» або «＋ Новий випуск» → «Порожній».'))));
+    return;
+  }
+  buildBlocks();
+  if (!keep || !blocks.some(b => b.id === cur)) cur = blocks[0]?.id;
+  open(cur);
+  if ($('#work').classList.contains('pv')) showPreview();
+}
+window.addEventListener('pywebviewready', async () => {
+  document.execCommand('defaultParagraphSeparator', false, 'p');
+  S = await api().schema();
+  const ds = await refreshDates();
+  $('#date').onchange = async e => {
+    if (dirty && !(await save())) { e.target.value = date; return; }
+    await load(e.target.value);
+  };
+  const start = await api().initial();
+  if (ds.length) await load(start && ds.some(x => x.date === start) ? start : (ds.find(x => x.paper) || ds[0]).date);
+  else $('#main').replaceChildren(el('div', { class: 'page' }, emptyState('📂', 'У папці data/ ще немає випусків. Натисни «＋ Новий випуск».')));
+});
+</script>
+</body>
+</html>

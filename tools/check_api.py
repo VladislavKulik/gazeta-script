@@ -1,12 +1,14 @@
 """Перевірка підключення до Ollama API: ключ, список моделей, тестовий запит.
-Запуск: python check_api.py"""
+Запуск: python tools/check_api.py"""
 import os
 import sys
+from pathlib import Path
 
 import requests
 from dotenv import load_dotenv
 
-load_dotenv()
+BASE = Path(__file__).resolve().parent.parent
+load_dotenv(BASE / ".env")
 KEY = os.getenv("OLLAMA_API_KEY", "").strip()
 HOST = os.getenv("OLLAMA_HOST", "https://ollama.com").rstrip("/")
 MODEL = os.getenv("OLLAMA_MODEL", "gemma4:31b")
