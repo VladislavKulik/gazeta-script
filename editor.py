@@ -22,6 +22,7 @@ BASE = Path(__file__).parent
 DATA = BASE / "data"
 OUT = BASE / "output"
 BAK = DATA / "backups"
+TEMPLATES = BASE / "templates"
 SCHEMA = BASE / "src" / "editor" / "editor.schema.json"
 if not SCHEMA.exists():
     SCHEMA = BASE / "editor.schema.json"
@@ -32,6 +33,14 @@ def _get(o, path):
     for k in [p for p in path.split(".") if p]:
         o = o[int(k)] if isinstance(o, list) else o[k]
     return o
+
+
+def _has(o, path):
+    try:
+        _get(o, path)
+        return True
+    except (KeyError, IndexError, TypeError):
+        return False
 
 
 def _fix(paper: dict) -> dict:
@@ -59,10 +68,35 @@ def _fix(paper: dict) -> dict:
     return paper
 
 
+def _obj(x):
+    """Перевірка відповіді моделі для окремих блоків. Без неї ollama_json перевіряв відповідь як
+    цілу газету (normalize) і відкидав будь-яку статтю — кнопка ✨ ніколи не спрацьовувала."""
+    if not isinstance(x, dict):
+        raise ValueError("відповідь не є JSON-об'єктом")
+    return x
+
+
+# Блоки, які можна перегенерувати окремо: id блока схеми -> (шлях у випуску, ключ у відповіді, схема, завдання)
+BLOCKS = {
+    "short": ("content.short_news", "short_news", {"type": "array", "items": {"type": "string"}},
+              "3–6 коротких новин одним реченням: сухо, панчево, саркастично, без номерів [id]"),
+    "jokes": ("content.jokes", "jokes", {"type": "array", "items": {"type": "string"}},
+              "5–8 коротких оригінальних анекдотів (1–3 речення) за мотивами подій дня"),
+    "hero": ("content.hero_of_day", "hero_of_day",
+             {"type": "object", "properties": {k: {"type": "string"} for k in ("sender", "title", "reason")},
+              "required": ["sender", "title", "reason"]},
+             "героя (або клоуна) дня: sender — ім'я ТОЧНО як у переписці, title — саркастичне звання, reason — за що"),
+    "issue": ("content.tagline", "tagline", {"type": "string"},
+              "зухвалий підзаголовок випуску — одне влучне речення"),
+}
+
+
 class Api:
     def __init__(self):
         self._w = None
         self._proc = None
+        self._busy = threading.Lock()  # один крок конвеєра за раз (захист від подвійного кліку)
+        self._bak_t: dict[str, float] = {}
         self._chat_cache = (None, None)
         self.start_date = sys.argv[1] if len(sys.argv) > 1 else None
 
@@ -76,6 +110,17 @@ class Api:
             {"date": d, "paper": (DATA / f"{d}.newspaper.json").exists(), "chat": (DATA / f"{d}.json").exists()}
             for d in ds
         ]
+
+    def templates(self):
+        """Доступні шаблони газети: стандартний + файли/підпапки з templates/."""
+        items = [{"id": "", "name": "Стандартний", "desc": "Основний шаблон (src/ або template.html)"}]
+        if TEMPLATES.is_dir():
+            for p in sorted(TEMPLATES.iterdir(), key=lambda x: x.name.lower()):
+                if p.is_file() and p.suffix.lower() == ".html":
+                    items.append({"id": p.name, "name": p.stem, "desc": p.name})
+                elif p.is_dir() and (p / "template.html").is_file():
+                    items.append({"id": p.name, "name": p.name, "desc": f"{p.name}/template.html"})
+        return items
 
     def schema(self):
         if SCHEMA.exists():
@@ -97,12 +142,38 @@ class Api:
         f.write_text(text, encoding="utf-8")
         return {"ok": True}
 
-    def _backup(self, date):
+    def _backup(self, date, force=False):
+        """Копія перед записом. Не частіше за раз на 2 хв — але окремо для кожної дати,
+        інакше після перемикання випуску його стара версія не зберігалася."""
         f = DATA / f"{date}.newspaper.json"
-        if f.exists() and time.time() - getattr(self, "_bak_t", 0) > 120:  # автозбереження: не частіше за раз на 2 хв
-            self._bak_t = time.time()
+        last = self._bak_t.get(date, 0)
+        if f.exists() and (force or time.time() - last > 120):
+            self._bak_t[date] = time.time()
             BAK.mkdir(exist_ok=True)
-            (BAK / f"{date}.newspaper.{time.strftime('%H%M%S')}.json").write_bytes(f.read_bytes())
+            (BAK / f"{date}.newspaper.{time.strftime('%Y%m%d-%H%M%S')}.json").write_bytes(f.read_bytes())
+
+    def backups(self, date):
+        """Збережені версії випуску, найновіші першими."""
+        out = []
+        for p in sorted(BAK.glob(f"{date}.newspaper.*.json"), key=lambda p: p.stat().st_mtime, reverse=True):
+            try:
+                c = (json.loads(p.read_text("utf-8")).get("content") or {})
+                title = ((c.get("headline") or {}).get("title")) or "—"
+                n = len(c.get("articles") or [])
+            except Exception:  # noqa: BLE001
+                title, n = "(пошкоджений файл)", 0
+            out.append({"name": p.name, "time": time.strftime("%d.%m %H:%M:%S", time.localtime(p.stat().st_mtime)),
+                        "title": title, "articles": n, "kb": round(p.stat().st_size / 1024)})
+        return out
+
+    def restore(self, date, name):
+        """Повертає випуск до збереженої версії (поточну спершу копіює в backups)."""
+        src = BAK / name
+        if not (src.is_file() and src.name.startswith(f"{date}.newspaper.") and src.parent == BAK):
+            return {"error": "Немає такої версії"}
+        self._backup(date, force=True)
+        (DATA / f"{date}.newspaper.json").write_bytes(src.read_bytes())
+        return {"ok": True}
 
     def _chat(self, date):
         if self._chat_cache[0] != date:
@@ -113,15 +184,25 @@ class Api:
         """Усі повідомлення доби (для вибору цитат, реплік, ілюстрацій)."""
         if not (DATA / f"{date}.json").exists():
             return []
+        import generate as g
+
         d = self._chat(date)
         media = d.get("media", {})
+        people = g.people_of(d["messages"])
+        replies: dict[int, int] = {}
+        for m in d["messages"]:
+            if m.get("reply_to"):
+                replies[m["reply_to"]] = replies.get(m["reply_to"], 0) + 1
         out = []
         for m in d["messages"]:
             k = m.get("media_id") if m.get("media_id") in media else None
             out.append({
                 "id": m["id"], "time": m["time"], "sender": m["sender"], "text": m["text"],
                 "media_id": k, "kind": media[k]["kind"] if k else None,
-                "fwd": (m.get("fwd_source") or "?") if m.get("forwarded") else None, "reply": m.get("reply_to"),
+                "desc": media[k].get("description") if k else None,  # що «побачила» модель на картинці
+                "replies": replies.get(m["id"], 0),
+                # «пересл.» лише для постів із пабліків; переслане від людини — звичайне повідомлення з медіа
+                "fwd": (m.get("fwd_source") or "?") if g.is_channel_fwd(m, people) else None, "reply": m.get("reply_to"),
             })
         return out
 
@@ -153,7 +234,7 @@ class Api:
 
     def media_get(self, date, mid):
         m = self._chat(date)["media"].get(mid)
-        return m and {"kind": m["kind"], "data": m.get("data"), "emoji": m.get("emoji")}
+        return m and {"kind": m["kind"], "data": m.get("data"), "emoji": m.get("emoji"), "desc": m.get("description")}
 
     def preview(self, date):
         """Найновіший зібраний HTML цього випуску."""
@@ -162,18 +243,27 @@ class Api:
         return files[-1].read_text("utf-8") if files else None
 
     # ── кроки конвеєра ──
-    def run(self, step, date, quick=False):
-        if self._proc and self._proc.poll() is None:
+    def run(self, step, date, quick=False, template=""):
+        if not self._busy.acquire(blocking=False):
             return {"error": "Інший крок ще виконується"}
+        render_cmd = [PY, "-u", "render.py", date, "--no-open"] + (["--no-pdf", "--no-optimize"] if quick else [])
+        if template:
+            render_cmd += ["--template", template]
         cmds = {
             "export": [PY, "-u", "export.py", date],
             "generate": [PY, "-u", "generate.py", date],
-            "render": [PY, "-u", "render.py", date, "--no-open"] + (["--no-pdf", "--no-optimize"] if quick else []),
+            "render": render_cmd,
         }
-        if step == "generate":
-            self._bak_t = 0
-            self._backup(date)  # generate.py перезаписує весь файл
-        threading.Thread(target=self._pump, args=(step, cmds[step]), daemon=True).start()
+        if step not in cmds:
+            self._busy.release()
+            return {"error": f"Невідомий крок: {step}"}
+        try:
+            if step == "generate":
+                self._backup(date, force=True)  # generate.py перезаписує весь файл
+            threading.Thread(target=self._pump, args=(step, cmds[step]), daemon=True).start()
+        except Exception as e:  # noqa: BLE001
+            self._busy.release()
+            return {"error": f"{type(e).__name__}: {e}"}
         return {"ok": True}
 
     def _pump(self, step, cmd):
@@ -186,10 +276,14 @@ class Api:
             self._proc = p
             for line in p.stdout:
                 self._js("EDITOR.log", line.rstrip())
-            self._js("EDITOR.done", step, p.wait())
+            rc = p.wait()
         except Exception as e:  # noqa: BLE001
             self._js("EDITOR.log", f"Помилка запуску: {e}")
-            self._js("EDITOR.done", step, -1)
+            rc = -1
+        finally:
+            self._chat_cache = (None, None)
+            self._busy.release()
+        self._js("EDITOR.done", step, rc)
 
     def _js(self, fn, *args):
         self._w.evaluate_js(f"{fn}({','.join(json.dumps(a, ensure_ascii=False) for a in args)})")
@@ -206,7 +300,14 @@ class Api:
             head = path.endswith("headline")
             msgs = data["messages"]
             disc = g.discussions(msgs)
-            transcript = "\n".join(g.fmt_line(m, disc, None) for m in msgs)[: g.CHUNK_CHARS]
+            # той самий формат, що й при генерації: описи фото + хто кому відповів
+            lines = g.transcript_lines(msgs, disc, g.media_desc_of(data))
+            # якщо день задовгий — беремо вікно навколо фото цієї новини, а не обрізаємо посеред рядка
+            mids = set(node.get("media_ids") or [])
+            focus = [i for i, m in enumerate(msgs) if m.get("media_id") in mids]
+            transcript, cut = g.fit_lines(lines, g.CHUNK_CHARS, focus)
+            if cut:
+                transcript = "(Показано лише частину переписки за день — найближчу до цієї новини.)\n" + transcript
             name = paper.get("newspaper_name", g.NEWSPAPER_NAME)
             rules = g.make_system_prompt(name, date, False).split("Відповідай ЛИШЕ")[0]
             shape = (
@@ -222,7 +323,9 @@ class Api:
                 f"Поточна версія:\n{json.dumps(node, ensure_ascii=False)}\n\n"
                 f"Побажання редактора: {hint or 'немає, зроби краще'}\n\nПереписка:\n{transcript}"
             )
-            raw = g.ollama_json(system, user, g.make_schema(False)["properties"]["headline"] if head else g.ARTICLE)
+            raw = g.ollama_json(
+                system, user, g.make_schema(False)["properties"]["headline"] if head else g.ARTICLE, post=_obj
+            )
             dummy = {"title": "_", "illustration_message_ids": []}
             if head:
                 tmp = {"headline": g.normalize({"headline": raw})["headline"], "articles": [], "quotes": []}
@@ -233,6 +336,109 @@ class Api:
             new = out["headline"] if head else out["articles"][0]
             skip = {"id", "slug", "rubric"} if head else {"id", "slug"}
             return {"old": node, "new": {k: v for k, v in new.items() if k not in skip}}
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"{type(e).__name__}: {e}"}
+
+
+    # ── спільне для запитів до моделі з редактора ──
+    def _prompt_base(self, g, date, paper, focus_ids=None, only_ids=None):
+        """(правила редакції, переписка). only_ids — лише ці повідомлення (+ ті, на які вони відповідають)."""
+        data = self._chat(date)
+        msgs = data["messages"]
+        if only_ids:
+            want = set(only_ids)
+            by_id = {m["id"]: m for m in msgs}
+            want |= {by_id[i]["reply_to"] for i in list(want) if i in by_id and by_id[i].get("reply_to") in by_id}
+            msgs = [m for m in msgs if m["id"] in want]
+        lines = g.transcript_lines(msgs, g.discussions(msgs), g.media_desc_of(data))
+        focus = [i for i, m in enumerate(msgs) if m["id"] in set(focus_ids or [])]
+        transcript, cut = g.fit_lines(lines, g.CHUNK_CHARS, focus)
+        if cut:
+            transcript = "(Показано лише частину переписки за день.)\n" + transcript
+        name = paper.get("newspaper_name", g.NEWSPAPER_NAME)
+        rules = g.make_system_prompt(name, date, False).split("Відповідай ЛИШЕ")[0]
+        return rules, transcript
+
+    @staticmethod
+    def _issue_summary(paper):
+        c = paper.get("content") or {}
+        news = ([c["headline"]] if isinstance(c.get("headline"), dict) else []) + (c.get("articles") or [])
+        return "\n".join(f"- {a.get('title', '')}: {a.get('lead') or a.get('subtitle') or ''}" for a in news if isinstance(a, dict))
+
+    # ── перевірка випуску ──
+    def check(self, date, paper=None):
+        """Список зауважень до випуску (paper — поточний стан у редакторі, ще не збережений)."""
+        try:
+            import checks
+
+            chat = self._chat(date) if (DATA / f"{date}.json").exists() else None
+            return checks.check(paper or self.load(date) or {}, chat)
+        except Exception as e:  # noqa: BLE001
+            return [{"level": "error", "block": None, "item": None, "text": f"Перевірка не вдалася: {type(e).__name__}: {e}"}]
+
+    # ── перегенерація блока: «Коротко», «Анекдоти», «Герой дня», підзаголовок ──
+    def regen_block(self, date, block, hint="", paper=None):
+        try:
+            import generate as g
+
+            path, key, schema, task = BLOCKS[block]
+            paper = paper or self.load(date)
+            rules, transcript = self._prompt_base(g, date, paper)
+            system = (
+                rules + f"\nЗАВДАННЯ: напиши для випуску ЛИШЕ {task}. "
+                f'Відповідай ЛИШЕ одним JSON-об\'єктом виду {{"{key}": ...}}.'
+            )
+            old = _get(paper, path) if _has(paper, path) else None
+            user = (
+                f"Теми випуску (щоб не повторюватись і триматися тих самих подій):\n{self._issue_summary(paper)}\n\n"
+                f"Поточна версія блока:\n{json.dumps(old, ensure_ascii=False)}\n\n"
+                f"Побажання редактора: {hint or 'немає, зроби краще'}\n\nПереписка:\n{transcript}"
+            )
+            wrap = {"type": "object", "properties": {key: schema}, "required": [key]}
+            raw = g.ollama_json(system, user, wrap, post=_obj).get(key)
+            if schema["type"] == "array":
+                if isinstance(raw, str):
+                    raw = [x for x in raw.split("\n") if x.strip()]
+                new = [g.as_text(x) for x in (raw or []) if g.as_text(x)]
+            elif schema["type"] == "object":
+                raw = raw if isinstance(raw, dict) else {}
+                new = {k: g.as_text(raw.get(k)) for k in ("sender", "title", "reason")}
+            else:
+                new = g.as_text(raw)
+            if not new:
+                return {"error": "Модель повернула порожній блок — спробуй ще раз або зміни побажання."}
+            return {"old": old, "new": new, "path": path}
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"{type(e).__name__}: {e}"}
+
+    # ── нова стаття з вибраного фрагмента чату ──
+    def article_from(self, date, ids, hint="", paper=None):
+        """Модель пише одну статтю ЛИШЕ з повідомлень між першим і останнім вибраним (включно)."""
+        try:
+            import generate as g
+
+            ids = sorted(int(i) for i in ids or [])
+            if not ids:
+                return {"error": "Не вибрано жодного повідомлення"}
+            paper = paper or self.load(date)
+            span = [m["id"] for m in self._chat(date)["messages"] if ids[0] <= m["id"] <= ids[-1]]
+            rules, transcript = self._prompt_base(g, date, paper, focus_ids=ids, only_ids=span)
+            system = (
+                rules + "\nЗАВДАННЯ: напиши ОДНУ статтю ЛИШЕ про цей фрагмент переписки. Не додавай подій, людей і реплік, "
+                "яких тут немає. Ілюстрації бери лише з цього фрагмента. "
+                'Відповідай ЛИШЕ одним JSON-об\'єктом: {"rubric":"","title":"","lead":"","body":"","illustration_message_ids":[]}'
+            )
+            user = (
+                f"Уже є в випуску (не повторюй ці теми):\n{self._issue_summary(paper)}\n\n"
+                f"Побажання редактора: {hint or 'немає'}\n\nФрагмент переписки:\n{transcript}"
+            )
+            raw = g.ollama_json(system, user, g.ARTICLE, post=_obj)
+            dummy = {"title": "_", "illustration_message_ids": []}
+            art = g.normalize({"headline": dummy, "articles": [raw]})["articles"][0]
+            art = g.resolve({"headline": dummy, "articles": [art], "quotes": []}, self._chat(date))["articles"][0]
+            art["id"] = art["slug"] = f"article-{int(time.time()) % 100000}"
+            art["slug"] = g.make_slug(art.get("title") or "") or art["id"]
+            return {"article": art}
         except Exception as e:  # noqa: BLE001
             return {"error": f"{type(e).__name__}: {e}"}
 

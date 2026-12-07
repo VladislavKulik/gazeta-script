@@ -153,6 +153,7 @@ def fonts_css() -> str:
 
 # ── Збірка шаблону з src/ ─────────────────────────────────────────────────────
 SRC_DIR = BASE / "src"
+TEMPLATES_DIR = BASE / "templates"
 BUILT_TEMPLATE = BASE / "template.html"
 CSS_MARK = "/*@@CSS@@*/"
 JS_MARK = "{# @@JS@@ #}"
@@ -186,36 +187,101 @@ def _minify(code: str, loader: str, cmd: list) -> str:
     return r.stdout.strip()
 
 
-def build_template(minify: bool = True) -> str:
-    """Збирає текст Jinja-шаблону: src/template.html + src/style.css + src/app.js.
+def _resolve_template(spec: str | None) -> Path | None:
+    """Повертає шлях до .html або теки шаблону в templates/ (або None для стандартного)."""
+    if not spec or spec == "default":
+        return None
+    candidates = [
+        TEMPLATES_DIR / spec,
+        TEMPLATES_DIR / f"{spec}.html",
+        BASE / spec,
+        Path(spec),
+    ]
+    for p in candidates:
+        if (p.is_dir() and (p / "template.html").is_file()) or p.is_file():
+            return p
+    sys.exit(f"Шаблон не знайдено: {spec}")
+
+
+def _assemble_template(
+    tpl_path: Path, css_path: Path, js_path: Path, minify: bool, require_marks: bool
+) -> str:
+    tpl = tpl_path.read_text(encoding="utf-8")
+    need_css = require_marks or CSS_MARK in tpl
+    need_js = require_marks or JS_MARK in tpl
+    if need_css and not css_path.is_file():
+        sys.exit(f"Не знайдено {css_path} для заглушки {CSS_MARK!r}")
+    if need_js and not js_path.is_file():
+        sys.exit(f"Не знайдено {js_path} для заглушки {JS_MARK!r}")
+    css = css_path.read_text(encoding="utf-8") if need_css else ""
+    js = js_path.read_text(encoding="utf-8") if need_js else ""
+
+    for mark, active in ((CSS_MARK, need_css), (JS_MARK, need_js)):
+        if active and tpl.count(mark) != 1:
+            sys.exit(f"У {tpl_path.name} має бути рівно одна заглушка {mark!r}, знайдено {tpl.count(mark)}")
+    for name, code, active in (("style.css", css, need_css), ("app.js", js, need_js)):
+        if active and re.search(r"\{%\s*endraw\s*%\}", code):
+            sys.exit(f"{name} містить {{% endraw %}} — це зламає блок raw")
+
+    if minify and (need_css or need_js):
+        cmd = _esbuild_cmd()
+        if cmd:
+            if need_css:
+                css = _minify(css, "css", cmd)
+            if need_js:
+                js = _minify(js, "js", cmd)
+        else:
+            print("  УВАГА: esbuild не знайдено — шаблон збирається без мінімізації (npm i -g esbuild)")
+
+    if need_css:
+        tpl = tpl.replace(CSS_MARK, "{% raw %}" + css + "{% endraw %}")
+    if need_js:
+        tpl = tpl.replace(JS_MARK, "{% raw %}" + js + "{% endraw %}")
+    return tpl
+
+
+def build_template(minify: bool = True, template_spec: str | None = None) -> str:
+    """Збирає текст Jinja-шаблону: src/template.html + src/style.css + src/app.js (або з templates/).
     CSS і JS вставляються всередину {% raw %}…{% endraw %}, тому Jinja їх не чіпає.
     Мінімізація потребує esbuild (npm i -g esbuild); без нього збирається без мінімізації з попередженням.
     Якщо src/ немає — повертає готовий template.html."""
+    target = _resolve_template(template_spec)
+    if target is not None:
+        if target.is_dir():
+            css_path = target / "style.css" if (target / "style.css").is_file() else SRC_DIR / "style.css"
+            js_path = target / "app.js" if (target / "app.js").is_file() else SRC_DIR / "app.js"
+            return _assemble_template(target / "template.html", css_path, js_path, minify, require_marks=False)
+        return _assemble_template(target, SRC_DIR / "style.css", SRC_DIR / "app.js", minify, require_marks=False)
+
     if not (SRC_DIR / "template.html").exists():
         if not BUILT_TEMPLATE.exists():
             sys.exit(f"Немає ні {SRC_DIR}/, ні {BUILT_TEMPLATE.name}")
         return BUILT_TEMPLATE.read_text(encoding="utf-8")
 
-    tpl = (SRC_DIR / "template.html").read_text(encoding="utf-8")
-    css = (SRC_DIR / "style.css").read_text(encoding="utf-8")
-    js = (SRC_DIR / "app.js").read_text(encoding="utf-8")
+    return _assemble_template(
+        SRC_DIR / "template.html", SRC_DIR / "style.css", SRC_DIR / "app.js", minify, require_marks=True
+    )
 
-    for mark in (CSS_MARK, JS_MARK):
-        if tpl.count(mark) != 1:
-            sys.exit(f"У src/template.html має бути рівно одна заглушка {mark!r}, знайдено {tpl.count(mark)}")
-    for name, code in (("style.css", css), ("app.js", js)):
-        if re.search(r"\{%\s*endraw\s*%\}", code):
-            sys.exit(f"src/{name} містить {{% endraw %}} — це зламає блок raw")
 
-    if minify:
-        cmd = _esbuild_cmd()
-        if cmd:
-            css, js = _minify(css, "css", cmd), _minify(js, "js", cmd)
-        else:
-            print("  УВАГА: esbuild не знайдено — шаблон збирається без мінімізації (npm i -g esbuild)")
-
-    out = tpl.replace(CSS_MARK, "{% raw %}" + css + "{% endraw %}")
-    return out.replace(JS_MARK, "{% raw %}" + js + "{% endraw %}")
+def _extract_template_arg(argv: list[str]) -> tuple[str | None, list[str]]:
+    template_spec = None
+    rest: list[str] = []
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--template":
+            if i + 1 >= len(argv):
+                sys.exit("Після --template вкажи назву або шлях до шаблону")
+            template_spec = argv[i + 1]
+            i += 2
+            continue
+        if a.startswith("--template="):
+            template_spec = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    return template_spec, rest
 
 
 def pack_words(words) -> str | None:
@@ -358,9 +424,31 @@ def get_daily_dialogue(day: str, paper: dict) -> dict | None:
     return None
 
 
+_BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
+_ITALIC_RE = re.compile(r"(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)")
+
+
+def inline_marks(text: str) -> str:
+    """Екранований текст + **жирний** і *курсив* з редактора (ті ж правила, що й у editor.html)."""
+    html = str(escape(text))
+    html = _BOLD_RE.sub(r"<strong>\1</strong>", html)
+    return _ITALIC_RE.sub(r"<em>\1</em>", html)
+
+
 def paragraphs(text: str) -> Markup:
     parts = [p.strip() for p in re.split(r"\n+", text or "") if p.strip()]
-    return Markup("".join(f"<p>{escape(p)}</p>" for p in parts))
+    return Markup("".join(f"<p>{inline_marks(p)}</p>" for p in parts))
+
+
+def inline(text) -> Markup:
+    """Один рядок (цитата, «Коротко», анекдот) з **жирним**/*курсивом*."""
+    return Markup(inline_marks(" ".join(str(text or "").split("\n"))))
+
+
+def nomarks(text) -> str:
+    """Прибирає позначки ** та * — для уривків і даних, які показує JS як звичайний текст."""
+    s = _BOLD_RE.sub(r"\1", str(text or ""))
+    return _ITALIC_RE.sub(r"\1", s)
 
 
 def strip_tag(text: str) -> str:
@@ -414,11 +502,15 @@ def media_summary(counts: dict) -> str:
 
 
 def main():
-    if "--build-only" in sys.argv:
-        BUILT_TEMPLATE.write_text(build_template("--no-min" not in sys.argv), encoding="utf-8")
+    template_spec, argv_rest = _extract_template_arg(sys.argv[1:])
+    if "--build-only" in argv_rest:
+        BUILT_TEMPLATE.write_text(
+            build_template("--no-min" not in argv_rest, template_spec=template_spec),
+            encoding="utf-8",
+        )
         print(f"Шаблон зібрано -> {BUILT_TEMPLATE}")
         return
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = [a for a in argv_rest if not a.startswith("--")]
     day = args[0] if args else datetime.now(TZ).strftime("%Y-%m-%d")
     chat_file = DATA_DIR / f"{day}.json"
     paper_file = DATA_DIR / f"{day}.newspaper.json"
@@ -714,10 +806,12 @@ def main():
         loader=FileSystemLoader(BASE), autoescape=select_autoescape(["html"])
     )
     env.filters["paragraphs"] = paragraphs
+    env.filters["inline"] = inline
+    env.filters["nomarks"] = nomarks
     env.globals["plural"] = plural
     env.globals["format_period"] = format_period
     env.globals["format_headline_date"] = format_headline_date
-    html = env.from_string(build_template("--no-min" not in sys.argv)).render(
+    html = env.from_string(build_template("--no-min" not in sys.argv, template_spec=template_spec)).render(
         name=paper.get("newspaper_name", "Вісник Чату"),
         date_text=ua_date(d),
         date_short=d.strftime("%d.%m.%Y"),

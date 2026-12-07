@@ -131,6 +131,17 @@ def media_key(m) -> str | None:
     return None
 
 
+def forward_kind(m) -> str | None:
+    """channel — пост із паблику/каналу (новина, яку притягнули в чат);
+    person — переслане від людини (своє фото їжі, скрін з особистих, повідомлення з іншого чату).
+    Пересланому від людини потрібні медіа й опис — інакше модель бачить «[фото]» без вмісту
+    і приписує реакції на нього іншим фото дня."""
+    f = m.fwd_from
+    if not f:
+        return None
+    return "channel" if isinstance(getattr(f, "from_id", None), types.PeerChannel) else "person"
+
+
 async def forward_source(m, cache: dict) -> str | None:
     """Назва паблику/людини, звідки переслано повідомлення."""
     f = m.forward
@@ -243,9 +254,10 @@ async def main():
             if m.fwd_from:
                 forwarded_total += 1
 
+            fwd_kind = forward_kind(m)
             key = (
-                None if m.fwd_from else media_key(m)
-            )  # медіа пересланих постів не потрібні
+                None if fwd_kind == "channel" else media_key(m)
+            )  # медіа постів із пабліків не потрібні; переслане від людей — потрібне
             if key and key not in media:
                 media[key] = await download_entry(m)
             if key and media.get(key) is None:
@@ -264,6 +276,8 @@ async def main():
                     "media_id": key,
                     "forwarded": bool(m.fwd_from),
                     "fwd_source": fwd_src,
+                    "fwd_kind": fwd_kind,
+                    "album": m.grouped_id,  # кілька фото одним постом — спільний підпис і відповіді
                 }
             )
             processed_count += 1

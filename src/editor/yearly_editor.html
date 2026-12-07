@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Підсумки року — Редактор відеовипуску</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+(function(){
+  document.documentElement.classList.add("js");
+  var saved = null;
+  try { saved = localStorage.getItem("gazeta-yearly-theme"); } catch (e) {}
+  var dark = saved ? saved === "dark" : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+})();
+</script>
+<style>
+:root, [data-theme="light"] {
+  --bg: #efeeea;
+  --panel: #ffffff;
+  --p2: #f7f6f2;
+  --ink: #1d1f23;
+  --mute: #6f7480;
+  --line: #e3e0d9;
+  --acc: #2446c6;
+  --soft: #e8edfb;
+  --gold: #8a5d08;
+  --goldbg: #fcf0d0;
+  --bad: #c0392b;
+  --ok: #1f8a52;
+  --okbg: #e3f5eb;
+  --corebg: #eef2ff;
+  --corebd: #6b85e8;
+  --sl: 38%;
+  --avbg: 89%;
+  --avfg: 28%;
+  --sh: 0 1px 2px rgba(20,20,30,.06), 0 8px 24px rgba(20,20,30,.05);
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #111215;
+  --panel: #1a1c21;
+  --p2: #20232a;
+  --ink: #ecedf0;
+  --mute: #9399a5;
+  --line: #2b2f37;
+  --acc: #8ea6ff;
+  --soft: #222a4a;
+  --gold: #f0c36b;
+  --goldbg: #3a2f14;
+  --bad: #ff8a73;
+  --ok: #6fd49b;
+  --okbg: #163526;
+  --corebg: #1e2747;
+  --corebd: #6f8bff;
+  --sl: 70%;
+  --avbg: 26%;
+  --avfg: 80%;
+  --sh: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  font: 15px/1.5 Onest, "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+
+.btn {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 12px;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  white-space: nowrap;
+  transition: .12s;
+  font-size: 13.5px;
+}
+.btn:hover { border-color: var(--acc); color: var(--acc); }
+.btn.pri { background: var(--acc); border-color: var(--acc); color: var(--panel); font-weight: 600; }
+[data-theme="light"] .btn.pri { color: #ffffff; }
+[data-theme="dark"] .btn.pri { color: #111215; }
+.btn.pri:hover { filter: brightness(1.08); }
+.btn.ok { background: var(--okbg); border-color: var(--ok); color: var(--ok); font-weight: 600; }
+.btn.ghost { background: none; border-color: transparent; color: var(--mute); }
+.btn.sm { padding: 4px 9px; font-size: 12.5px; border-radius: 8px; }
+.btn:disabled { opacity: .5; cursor: default; pointer-events: none; }
+.btn.run::after {
+  content: "";
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: sp .7s linear infinite;
+}
+@keyframes sp { to { transform: rotate(360deg); } }
+
+/* шапка */
+.top {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 9px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.brand { font-size: 20px; font-weight: 700; display: inline-flex; gap: 7px; align-items: center; }
+.sp { flex: 1; }
+#year { width: auto; font-weight: 700; padding: 6px 12px; border-radius: 10px; background: var(--p2); border: 1px solid var(--line); }
+#st { font-size: 13px; color: var(--mute); min-width: 105px; }
+#st[data-s=saved] { color: var(--ok); }
+#st[data-s=dirty] { color: var(--gold); }
+#st[data-s=err] { color: var(--bad); }
+
+.pipe { display: flex; gap: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pipe .btn { border: 0; border-radius: 0; border-right: 1px solid var(--line); }
+.pipe .btn:last-child { border: 0; }
+.pipe i {
+  font-style: normal;
+  font-size: 11px;
+  background: var(--soft);
+  color: var(--acc);
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+}
+.tgl { display: flex; align-items: center; color: var(--mute); cursor: pointer; font-size: 12.5px; }
+.tgl input { display: none; }
+.tgl span { padding: 5px 10px; border-radius: 20px; border: 1px solid var(--line); user-select: none; }
+.tgl input:checked + span { background: var(--soft); color: var(--acc); border-color: var(--acc); font-weight: 600; }
+
+/* каркас */
+.work { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 0; }
+nav {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  overflow: auto;
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 8px 10px;
+  border-radius: 10px;
+  color: var(--ink);
+}
+nav button:hover { background: var(--p2); }
+nav button.on { background: var(--soft); color: var(--acc); font-weight: 600; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.dot.exp { background: var(--gold); }
+.dot.ana { background: var(--acc); }
+.dot.sel { background: var(--ok); }
+.nt { flex: 1; min-width: 0; }
+.cnt {
+  font-size: 11.5px;
+  background: var(--p2);
+  color: var(--mute);
+  border-radius: 20px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+nav button.on .cnt { background: var(--panel); color: var(--acc); }
+.nav-foot {
+  margin-top: auto;
+  padding: 12px 10px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 12.5px;
+  color: var(--mute);
+  line-height: 1.6;
+}
+.legend { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; font-size: 11.5px; }
+.legend span { display: inline-flex; gap: 4px; align-items: center; }
+
+main { overflow: auto; min-width: 0; }
+.page { max-width: 980px; margin: 0 auto; padding: 22px 28px 90px; }
+.mhead {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.mhead h2 { margin: 0; font: 700 28px/1.15 var(--serif); }
+.msub { color: var(--mute); font-size: 13.5px; margin-top: 3px; }
+.mtools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.tabs { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 2px; }
+.tabs button {
+  border: 0;
+  background: none;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--mute);
+}
+.tabs button.on { background: var(--soft); color: var(--acc); font-weight: 600; }
+
+.empty {
+  text-align: center;
+  color: var(--mute);
+  padding: 40px 18px;
+  border: 2px dashed var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+.empty b { display: block; font-size: 32px; margin-bottom: 6px; }
+
+/* карточки событий */
+details.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--sh);
+  margin: 0 0 12px;
+  transition: border-color .12s, opacity .15s;
+}
+details.card.dim { opacity: .68; }
+details.card[open] { border-color: var(--acc); opacity: 1; }
+details.card > summary {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+summary::-webkit-details-marker { display: none; }
+.chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  background: var(--p2);
+  font-size: 12.5px;
+  font-weight: 600;
+  flex: none;
+  cursor: pointer;
+  user-select: none;
+}
+.chk.on { background: var(--okbg); border-color: var(--ok); color: var(--ok); }
+.chk input { margin: 0; accent-color: var(--ok); cursor: pointer; }
+
+.cmain { flex: 1; min-width: 0; }
+.cl1 { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 3px; font-size: 12px; }
+.ct { font: 600 17.5px/1.3 var(--serif); }
+.cs { color: var(--mute); font-size: 13.5px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.badge { background: var(--soft); color: var(--acc); border-radius: 20px; padding: 1px 9px; font-size: 11.5px; font-weight: 600; }
+.badge.gold { background: var(--goldbg); color: var(--gold); }
+.badge.ok { background: var(--okbg); color: var(--ok); }
+.badge.mute { background: var(--p2); color: var(--mute); }
+
+.acts { display: flex; gap: 2px; align-items: center; }
+.acts button {
+  border: 0;
+  background: none;
+  min-width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--mute);
+}
+.acts button:hover { background: var(--soft); color: var(--acc); }
+.acts .del:hover { background: var(--goldbg); color: var(--bad); }
+
+.cbody { padding: 16px 18px 18px; border-top: 1px solid var(--line); }
+.form { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+.f { grid-column: span 12; min-width: 0; }
+.f.s6 { grid-column: span 6; }
+.f.s4 { grid-column: span 4; }
+.f.s8 { grid-column: span 8; }
+@media (max-width: 820px) {
+  .work { grid-template-columns: 200px minmax(0, 1fr); }
+  .f.s6, .f.s4, .f.s8 { grid-column: span 12; }
+}
+.lab { display: flex; justify-content: space-between; color: var(--mute); margin-bottom: 4px; font-size: 12.5px; font-weight: 600; }
+input[type=text], textarea {
+  width: 100%;
+  background: var(--p2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 11px;
+  transition: .12s;
+}
+textarea { min-height: 92px; resize: vertical; line-height: 1.55; font-family: var(--serif); font-size: 15.5px; }
+input[type=text]:focus, textarea:focus {
+  border-color: var(--acc);
+  background: var(--panel);
+  outline: 0;
+}
+
+/* блок контекста и медиа */
+details.evbox {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--p2);
+  overflow: hidden;
+}
+details.evbox > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 13.5px;
+  list-style: none;
+  background: var(--panel);
+}
+details.evbox[open] > summary { border-bottom: 1px solid var(--line); }
+.evtools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+.evmsgs {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 520px;
+  overflow: auto;
+}
+.evmsg {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 8px 12px;
+  font-size: 13.5px;
+}
+.evmsg.core {
+  background: var(--corebg);
+  border-color: var(--corebd);
+  box-shadow: inset 3px 0 0 var(--acc);
+}
+.evmsg.fwd { opacity: .68; }
+.evm-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 4px; font-size: 12.5px; }
+.av {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: hsl(var(--h) 55% var(--avbg));
+  color: hsl(var(--h) 60% var(--avfg));
+  display: inline-grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 700;
+  flex: none;
+}
+.who { font-weight: 700; color: hsl(var(--h) 60% var(--sl)); }
+.tm { color: var(--mute); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rep {
+  border-left: 3px solid var(--line);
+  padding-left: 8px;
+  color: var(--mute);
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+.evm-text { white-space: pre-wrap; word-break: break-word; }
+.evm-media { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.evm-media img { max-width: 340px; max-height: 280px; border-radius: 9px; border: 1px solid var(--line); display: block; }
+.evm-media video { max-width: 360px; max-height: 300px; border-radius: 9px; background: #000; display: block; }
+.evm-media video.round { width: 220px; height: 220px; border-radius: 50%; object-fit: cover; }
+.evm-media audio { width: min(340px, 100%); height: 36px; }
+.mchip { font-size: 12px; color: var(--mute); background: var(--p2); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
+
+/* журнал и тосты */
+#lg { background: var(--panel); border-top: 1px solid var(--line); }
+#lg pre {
+  margin: 0;
+  padding: 8px 16px;
+  height: 170px;
+  overflow: auto;
+  font: 12px/1.5 Consolas, monospace;
+  display: none;
+  white-space: pre-wrap;
+}
+#lg.open pre { display: block; }
+#lg button { border: 0; background: none; width: 100%; text-align: left; padding: 6px 16px; color: var(--mute); font-size: 13px; }
+#toasts { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; align-items: center; z-index: 99; }
+.toast {
+  background: var(--ink);
+  color: var(--panel);
+  border-radius: 12px;
+  padding: 9px 16px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.35);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  animation: up .18s;
+}
+.toast button { border: 0; background: none; color: var(--acc); font-weight: 700; }
+@keyframes up { from { transform: translateY(8px); opacity: 0; } }
+
+/* модалка перегенерации */
+dialog {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--ink);
+  width: min(820px, 94vw);
+  max-height: 88vh;
+  overflow: auto;
+  padding: 20px 22px;
+  box-shadow: 0 24px 80px rgba(0,0,0,.45);
+}
+dialog::backdrop { background: rgba(15,17,22,.55); backdrop-filter: blur(2px); }
+dialog h3 { margin: 0 0 12px; font: 700 21px var(--serif); }
+.btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; align-items: center; }
+.diff {
+  display: grid;
+  grid-template-columns: 24px 1fr 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+.diff b { display: block; color: var(--mute); font-weight: 600; font-size: 12px; margin-bottom: 3px; }
+.diff div { white-space: pre-wrap; max-height: 180px; overflow: auto; }
+.diff .new { background: var(--soft); padding: 7px 10px; border-radius: 9px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">🎬 Підсумки року</span>
+  <select id="year" aria-label="Рік"></select>
+  <span id="st" data-s=""></span>
+  <span class="sp"></span>
+  <div class="pipe">
+    <button class="btn" data-step="export_month" title="Вивантажити поточний місяць з Telegram"><i>1</i>Експорт міс.</button>
+    <button class="btn" data-step="export_year" title="Вивантажити весь рік (пропускаючи готові місяці)">Експорт року</button>
+    <button class="btn" data-step="analyze_month" title="Запустити ІІ-аналіз поточного місяця"><i>2</i>Аналіз міс.</button>
+    <button class="btn" data-step="pack_month" title="Зібрати контекст і скачати медіа подій місяця"><i>3</i>Медіа міс.</button>
+  </div>
+  <label class="tgl" title="Скачувати медіа лише для подій, відмічених «Берём в відео»">
+    <input type="checkbox" id="selOnly" checked><span>Лише обрані</span>
+  </label>
+  <button id="montageBtn" class="btn pri" title="Зібрати сценарій та медіа для відеомонтажу">🎞️ Експорт для монтажу</button>
+  <button id="saveBtn" class="btn ghost" title="Ctrl+S">Зберегти</button>
+  <button id="themeBtn" class="btn ghost" title="Змінити тему">🌓</button>
+</header>
+
+<div class="work">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+
+<div id="lg">
+  <button id="lgbtn">▸ Журнал кроків</button>
+  <pre id="log"></pre>
+</div>
+<div id="toasts"></div>
+<dialog id="dlg"></dialog>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+const api = () => pywebview.api;
+const hue = s => [...String(s || '?')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 360, 7);
+const avatar = name => el('span', { class: 'av', style: `--h:${hue(name)}` },
+  (name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase());
+
+let YEAR = 2026;
+let MONTH = 1;
+let MONTHS = [];
+let STATUS = [];
+let MONTH_DATA = null;
+let MONTH_META = null;
+let FILTER_SEL = false;
+let DIRTY = false;
+let SAVE_TIMER = null;
+let RUNNING = null;
+const PACK_CACHE = new Map();
+
+function setStatus(s) {
+  const e = $('#st');
+  e.dataset.s = s;
+  e.textContent = { saved: '✓ Збережено', dirty: '● Зміни…', saving: 'Зберігаю…', err: '⚠ Помилка', '': '' }[s] || '';
+}
+function touch() {
+  DIRTY = true;
+  setStatus('dirty');
+  clearTimeout(SAVE_TIMER);
+  SAVE_TIMER = setTimeout(() => save(), 1500);
+}
+function toast(msg, action, cb) {
+  const t = el('div', { class: 'toast' }, msg, action ? el('button', { onclick: () => { cb(); t.remove(); } }, action) : null);
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), action ? 8000 : 2800);
+}
+
+async function save() {
+  if (!MONTH_DATA) return true;
+  clearTimeout(SAVE_TIMER);
+  setStatus('saving');
+  const r = await api().save_month(YEAR, MONTH, MONTH_DATA);
+  if (r?.ok) {
+    DIRTY = false;
+    setStatus('saved');
+    await refreshNav();
+    return true;
+  }
+  setStatus('err');
+  return false;
+}
+
+// ── тема ──
+$('#themeBtn').onclick = () => {
+  const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', cur);
+  try { localStorage.setItem('gazeta-yearly-theme', cur); } catch {}
+};
+
+// ── навигация по месяцам ──
+async function refreshNav() {
+  STATUS = await api().months_status(YEAR);
+  const nav = $('#nav');
+  let yearSelected = 0;
+  let yearEvents = 0;
+  const btns = STATUS.map(s => {
+    yearSelected += s.selected_count;
+    yearEvents += s.event_count;
+    let dotCls = 'dot';
+    if (s.selected_count > 0) dotCls += ' sel';
+    else if (s.analyzed) dotCls += ' ana';
+    else if (s.exported) dotCls += ' exp';
+
+    let badge = '—';
+    if (s.analyzed) badge = `${s.selected_count}/${s.event_count}`;
+    else if (s.exported) badge = `${s.msg_count} пов.`;
+
+    return el('button', {
+      class: s.month === MONTH ? 'on' : '',
+      onclick: async () => {
+        if (s.month === MONTH) return;
+        if (DIRTY && !(await save())) return;
+        await openMonth(s.month);
+      }
+    }, el('span', { class: dotCls }), el('span', { class: 'nt' }, s.name), el('span', { class: 'cnt' }, badge));
+  });
+
+  const foot = el('div', { class: 'nav-foot' },
+    el('div', {}, el('b', {}, `У відео за ${YEAR}: `), `${yearSelected} з ${yearEvents} подій`),
+    el('div', { class: 'legend' },
+      el('span', {}, el('i', { class: 'dot exp' }), 'вивантажено'),
+      el('span', {}, el('i', { class: 'dot ana' }), 'проаналіз.'),
+      el('span', {}, el('i', { class: 'dot sel' }), 'є у відео')
+    )
+  );
+  nav.replaceChildren(...btns, foot);
+}
+
+async function openMonth(m) {
+  MONTH = m;
+  PACK_CACHE.clear();
+  const res = await api().load_month(YEAR, MONTH);
+  MONTH_META = res.meta;
+  MONTH_DATA = res.data;
+  DIRTY = false;
+  setStatus('');
+  await refreshNav();
+  renderMain();
+}
+
+function renderMain() {
+  const main = $('#main');
+  const page = el('div', { class: 'page' });
+  main.replaceChildren(page);
+  const mName = MONTHS[MONTH - 1] || `${MONTH}`;
+  const ym = `${YEAR}-${String(MONTH).padStart(2, '0')}`;
+
+  const evs = MONTH_DATA?.events || [];
+  const selCount = evs.filter(e => e.selected).length;
+  const statusParts = [];
+  statusParts.push(MONTH_META?.exported ? `вивантажено ${MONTH_META.msg_count} повідомлень` : 'ще не вивантажено');
+  if (MONTH_META?.analyzed) statusParts.push(`подій: ${evs.length}, обрано у відео: ${selCount}`);
+  else if (MONTH_META?.exported) statusParts.push('ще не проаналізовано ІІ');
+
+  page.append(
+    el('div', { class: 'mhead' },
+      el('div', {},
+        el('h2', {}, `${mName} ${YEAR}`),
+        el('div', { class: 'msub' }, `${ym} · ${statusParts.join(' · ')}`)
+      )
+    )
+  );
+
+  if (!MONTH_META?.exported) {
+    page.append(el('div', { class: 'empty' },
+      el('b', {}, '📥'),
+      `Місяць ${mName} ще не вивантажено з Telegram.`,
+      el('div', { style: 'margin-top:12px;display:flex;gap:8px;justify-content:center' },
+        el('button', { class: 'btn pri', onclick: () => runStep('export_month') }, 'Вивантажити цей місяць'),
+        el('button', { class: 'btn', onclick: () => runStep('export_year') }, 'Вивантажити весь рік')
+      )
+    ));
+    return;
+  }
+
+  if (!MONTH_DATA) {
+    page.append(el('div', { class: 'empty' },
+      el('b', {}, '🤖'),
+      `Повідомлення вивантажено (${MONTH_META.msg_count} шт.), залишилось проаналізувати ІІ.`,
+      el('div', { style: 'margin-top:12px;display:flex;gap:8px;justify-content:center' },
+        el('button', { class: 'btn pri', onclick: () => runStep('analyze_month') }, '✨ Проаналізувати місяць'),
+        el('button', { class: 'btn', onclick: () => createEmptyMonth() }, '＋ Створити вручну')
+      )
+    ));
+    return;
+  }
+
+  const addBtn = el('button', { class: 'btn', onclick: () => addManualEvent() }, '＋ Додати подію');
+  const appendBtn = el('button', {
+    class: 'btn',
+    title: 'Знайти ще події за цей місяць і додати вниз списку (усі поточні події та галочки залишаться без змін)',
+    onclick: () => runStep('analyze_append')
+  }, '✨ Добрати події');
+  const reAnalyzeBtn = el('button', { class: 'btn ghost', onclick: () => {
+    if (confirm('Повторний аналіз перезапише список подій цього місяця (поточну версію збережемо в backups/). Продовжити?')) {
+      runStep('analyze_month', { force: true });
+    }
+  } }, '↻ Переаналізувати місяць');
+
+  page.append(
+    el('div', { class: 'mtools' },
+      el('div', { class: 'tabs' },
+        el('button', { class: !FILTER_SEL ? 'on' : '', onclick: () => { FILTER_SEL = false; renderMain(); } }, `Усі (${evs.length})`),
+        el('button', { class: FILTER_SEL ? 'on' : '', onclick: () => { FILTER_SEL = true; renderMain(); } }, `У відео (${selCount})`)
+      ),
+      addBtn,
+      appendBtn,
+      el('span', { class: 'sp' }),
+      reAnalyzeBtn
+    )
+  );
+
+  const visible = evs.map((ev, idx) => ({ ev, idx })).filter(x => !FILTER_SEL || x.ev.selected);
+  if (!visible.length) {
+    page.append(el('div', { class: 'empty' }, el('b', {}, '🎬'), 'Немає подій за обраним фільтром.'));
+    return;
+  }
+
+  visible.forEach(({ ev, idx }) => page.append(eventCard(ev, idx, evs)));
+}
+
+function createEmptyMonth() {
+  MONTH_DATA = { year: YEAR, month: `${YEAR}-${String(MONTH).padStart(2, '0')}`, model: 'manual', events: [] };
+  addManualEvent();
+}
+
+function addManualEvent() {
+  const ym = `${YEAR}-${String(MONTH).padStart(2, '0')}`;
+  const evs = MONTH_DATA.events ||= [];
+  evs.push({
+    id: `${ym}_evt_${String(evs.length + 1).padStart(2, '0')}_${Date.now() % 1000}`,
+    selected: true,
+    title: 'Нова подія',
+    summary: '',
+    date_range: ym,
+    participants: [],
+    message_ids: [],
+    packed: false,
+    media_count: 0,
+  });
+  touch();
+  renderMain();
+}
+
+function eventCard(ev, idx, arr) {
+  const det = el('details', { class: 'card' + (ev.selected ? '' : ' dim') });
+  const titleEl = el('div', { class: 'ct' }, ev.title || '(без назви)');
+  const subEl = el('div', { class: 'cs' }, ev.summary || '');
+  const dateBadge = el('span', { class: 'badge mute' }, ev.date_range || '—');
+  const partBadge = el('span', { class: 'badge' }, (ev.participants || []).slice(0, 4).join(', ') || 'учасники?');
+  const eviBadge = el('span', { class: 'badge gold' }, `📎 ${(ev.message_ids || []).length} док.`);
+  const medBadge = el('span', { class: ev.media_count ? 'badge ok' : 'badge mute' },
+    ev.media_count ? `🖼 ${ev.media_count} медіа` : (ev.packed ? 'контекст є' : 'медіа не скач.'));
+
+  const chkInput = el('input', { type: 'checkbox', checked: !!ev.selected });
+  const chkLab = el('label', { class: 'chk' + (ev.selected ? ' on' : ''), onclick: e => e.stopPropagation() },
+    chkInput, el('span', {}, 'У відео'));
+  chkInput.addEventListener('change', () => {
+    ev.selected = chkInput.checked;
+    chkLab.classList.toggle('on', ev.selected);
+    det.classList.toggle('dim', !ev.selected);
+    touch();
+    if (FILTER_SEL) renderMain();
+  });
+
+  const move = delta => {
+    const to = idx + delta;
+    if (to < 0 || to >= arr.length) return;
+    arr.splice(to, 0, arr.splice(idx, 1)[0]);
+    touch();
+    renderMain();
+  };
+  const remove = () => {
+    const snap = [...arr];
+    arr.splice(idx, 1);
+    touch();
+    renderMain();
+    toast('Подію видалено', 'Скасувати', () => {
+      arr.splice(0, arr.length, ...snap);
+      touch();
+      renderMain();
+    });
+  };
+
+  const actBtn = (txt, tip, fn, cls = '') => el('button', {
+    type: 'button',
+    class: cls,
+    title: tip,
+    onclick: e => { e.preventDefault(); e.stopPropagation(); fn(); }
+  }, txt);
+
+  const sum = el('summary', {},
+    chkLab,
+    el('div', { class: 'cmain' },
+      el('div', { class: 'cl1' }, dateBadge, partBadge, eviBadge, medBadge),
+      titleEl,
+      subEl
+    ),
+    el('div', { class: 'acts' },
+      actBtn('✨', 'Перегенерувати ІІ з підказкою', () => regenUI(ev)),
+      actBtn('📦', 'Завантажити контекст і медіа цієї події', () => runStep('pack_event', { eventId: ev.id })),
+      actBtn('↑', 'Вгору', () => move(-1)),
+      actBtn('↓', 'Вниз', () => move(1)),
+      actBtn('✕', 'Видалити', remove, 'del')
+    )
+  );
+
+  // форма редактирования
+  const titleInp = el('input', { type: 'text', value: ev.title || '' });
+  titleInp.oninput = () => { ev.title = titleInp.value; titleEl.textContent = ev.title || '(без назви)'; touch(); };
+
+  const dateInp = el('input', { type: 'text', value: ev.date_range || '' });
+  dateInp.oninput = () => { ev.date_range = dateInp.value; dateBadge.textContent = ev.date_range || '—'; touch(); };
+
+  const partInp = el('input', { type: 'text', value: (ev.participants || []).join(', ') });
+  partInp.oninput = () => {
+    ev.participants = partInp.value.split(',').map(s => s.trim()).filter(Boolean);
+    partBadge.textContent = ev.participants.slice(0, 4).join(', ') || 'учасники?';
+    touch();
+  };
+
+  const idsInp = el('input', { type: 'text', value: (ev.message_ids || []).join(', ') });
+  idsInp.onchange = () => {
+    ev.message_ids = idsInp.value.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !Number.isNaN(n) && n > 0);
+    eviBadge.textContent = `📎 ${ev.message_ids.length} док.`;
+    PACK_CACHE.delete(ev.id);
+    touch();
+  };
+
+  const sumTa = el('textarea', {});
+  sumTa.value = ev.summary || '';
+  sumTa.oninput = () => { ev.summary = sumTa.value; subEl.textContent = ev.summary; touch(); };
+
+  // раскрывающийся блок контекста и медиа
+  const evBoxBody = el('div', { class: 'evmsgs' }, el('span', { class: 'tm' }, 'Розкрий для завантаження контексту…'));
+  const evBoxTools = el('div', { class: 'evtools' },
+    el('button', { class: 'btn sm pri', onclick: () => runStep('pack_event', { eventId: ev.id }) }, '📦 Скачати медіа події'),
+    el('button', { class: 'btn sm', onclick: () => api().open_media_dir(YEAR, ev.id) }, '📂 Відкрити папку з медіа'),
+    el('button', { class: 'btn sm ghost', onclick: () => loadPackInto(ev.id, evBoxBody, true) }, '🔄 Оновити')
+  );
+  const evBox = el('details', { class: 'evbox' },
+    el('summary', {}, '💬 Контекст і медіа події (докази та вкладення)'),
+    evBoxTools,
+    evBoxBody
+  );
+  evBox.addEventListener('toggle', () => {
+    if (evBox.open) loadPackInto(ev.id, evBoxBody, false);
+  });
+
+  const body = el('div', { class: 'cbody' },
+    el('div', { class: 'form' },
+      el('div', { class: 'f s8' }, el('div', { class: 'lab' }, 'Заголовок сюжету'), titleInp),
+      el('div', { class: 'f s4' }, el('div', { class: 'lab' }, 'Дати'), dateInp),
+      el('div', { class: 'f s6' }, el('div', { class: 'lab' }, 'Учасники (через кому)'), partInp),
+      el('div', { class: 'f s6' }, el('div', { class: 'lab' }, 'ID повідомлень-доказів (через кому)'), idsInp),
+      el('div', { class: 'f' },
+        el('div', { class: 'lab' }, 'Опис для ведучого (2–4 речення)',
+          el('button', { class: 'btn sm', onclick: () => regenUI(ev) }, '✨ Перегенерувати з підказкою')
+        ),
+        sumTa
+      )
+    ),
+    evBox
+  );
+
+  det.append(sum, body);
+  return det;
+}
+
+async function loadPackInto(eventId, container, forceReload) {
+  if (forceReload) PACK_CACHE.delete(eventId);
+  if (!PACK_CACHE.has(eventId)) {
+    container.replaceChildren(el('span', { class: 'tm' }, 'Збираю контекст…'));
+    const res = await api().load_pack(YEAR, MONTH, eventId);
+    if (res.error) {
+      container.replaceChildren(el('span', { style: 'color:var(--bad)' }, res.error));
+      return;
+    }
+    PACK_CACHE.set(eventId, res);
+  }
+  const res = PACK_CACHE.get(eventId);
+  const msgs = res.pack?.messages || [];
+  if (!msgs.length) {
+    container.replaceChildren(el('span', { class: 'tm' }, 'Повідомлень у пакеті не знайдено.'));
+    return;
+  }
+
+  const byId = new Map(msgs.map(m => [m.id, m]));
+  const nodes = msgs.map(m => {
+    const rep = m.reply_to && byId.get(m.reply_to);
+    const dtStr = (m.date || '').slice(0, 16).replace('T', ' ');
+    let mediaEl = null;
+    if (m.media && !m.forwarded) {
+      const kind = m.media.kind;
+      if (m.media_url) {
+        if (kind === 'photo' || kind === 'sticker') {
+          mediaEl = el('img', { src: m.media_url, alt: m.media_file || kind, loading: 'lazy' });
+        } else if (kind === 'video_note') {
+          mediaEl = el('video', { src: m.media_url, controls: true, class: 'round', preload: 'metadata' });
+        } else if (kind === 'video') {
+          mediaEl = el('video', { src: m.media_url, controls: true, preload: 'metadata' });
+        } else if (kind === 'gif' || kind === 'video_sticker') {
+          mediaEl = el('video', { src: m.media_url, controls: true, loop: true, muted: true, preload: 'metadata' });
+        } else if (kind === 'voice') {
+          mediaEl = el('audio', { src: m.media_url, controls: true, preload: 'metadata' });
+        } else {
+          mediaEl = el('span', { class: 'mchip' }, `📄 ${m.media_file}`);
+        }
+      } else {
+        mediaEl = el('span', { class: 'mchip' }, `⏳ ${kind} (ще не скачано)`);
+      }
+    }
+
+    return el('div', { class: 'evmsg' + (m.is_core ? ' core' : '') + (m.forwarded ? ' fwd' : '') },
+      el('div', { class: 'evm-head' },
+        avatar(m.sender),
+        el('b', { class: 'who', style: `--h:${hue(m.sender)}` }, m.sender || 'Невідомий'),
+        el('span', { class: 'tm' }, `${dtStr} · #${m.id}`),
+        m.is_core ? el('span', { class: 'badge' }, 'доказ') : null,
+        m.forwarded ? el('span', { class: 'badge gold' }, `репост: ${m.fwd_source || '?'}`) : null
+      ),
+      rep ? el('div', { class: 'rep' }, `↪ ${rep.sender}: ${(rep.text || '').slice(0, 90)}`) : null,
+      el('div', { class: 'evm-text' }, m.text || ''),
+      mediaEl ? el('div', { class: 'evm-media' }, mediaEl) : null
+    );
+  });
+
+  container.replaceChildren(...nodes);
+}
+
+// ── перегенерация одного события (строго по пакету) ──
+async function regenUI(ev) {
+  if (!(await save())) return;
+  const d = $('#dlg');
+  const hint = el('input', { type: 'text', placeholder: 'Побажання (необов’язково): «коротше», «більше сарказму», «фокус на кружках»…' });
+  const go = el('button', { class: 'btn pri', onclick: run }, '✨ Згенерувати');
+  const errBox = el('p', { style: 'color:var(--bad);margin:8px 0 0' });
+  d.replaceChildren(
+    el('h3', {}, `Перегенерувати: ${ev.title || ev.id}`),
+    el('p', { class: 'msub', style: 'margin-bottom:10px' }, 'Модель спиратиметься лише на локальний пакет повідомлень цієї події (без усього місяця).'),
+    hint,
+    errBox,
+    el('div', { class: 'btns' }, el('button', { class: 'btn', onclick: () => d.close() }, 'Скасувати'), go)
+  );
+  d.showModal();
+  hint.focus();
+
+  async function run() {
+    go.disabled = true;
+    go.textContent = 'Модель пише…';
+    errBox.textContent = '';
+    const r = await api().regen_event(YEAR, MONTH, ev.id, hint.value);
+    if (!r.ok) {
+      go.disabled = false;
+      go.textContent = 'Спробувати ще';
+      errBox.textContent = r.error || 'Помилка генерації';
+      return;
+    }
+
+    const labels = {
+      title: 'Заголовок',
+      summary: 'Опис',
+      date_range: 'Дати',
+      participants: 'Учасники',
+      message_ids: 'ID повідомлень',
+    };
+    const fmtVal = v => Array.isArray(v) ? v.join(', ') : String(v ?? '');
+    const keys = Object.keys(r.new).filter(k => JSON.stringify(r.new[k]) !== JSON.stringify(r.old[k]));
+
+    const diffs = keys.map(k => el('div', { class: 'diff' },
+      el('input', { type: 'checkbox', checked: true, 'data-k': k }),
+      el('div', {}, el('b', {}, `${labels[k] || k} — було`), fmtVal(r.old[k])),
+      el('div', { class: 'new' }, el('b', {}, 'стало'), fmtVal(r.new[k]))
+    ));
+
+    d.replaceChildren(
+      el('h3', {}, 'Порівняння: було / стало'),
+      ...(diffs.length ? diffs : [el('p', { class: 'msub' }, 'Модель повернула такий самий текст.')]),
+      el('div', { class: 'btns' },
+        el('button', { class: 'btn', onclick: () => d.close() }, 'Відхилити'),
+        el('button', { class: 'btn pri', onclick: async () => {
+          d.querySelectorAll('input[data-k]:checked').forEach(c => { ev[c.dataset.k] = r.new[c.dataset.k]; });
+          PACK_CACHE.delete(ev.id);
+          touch();
+          d.close();
+          renderMain();
+        } }, 'Застосувати вибране')
+      )
+    );
+  }
+}
+
+// ── запуск шагов пайплайна и журнал ──
+const logEl = $('#log');
+const setRun = (step, on) => {
+  document.querySelectorAll('[data-step]').forEach(b => {
+    b.disabled = on;
+    b.classList.toggle('run', on && b.dataset.step === step);
+  });
+};
+
+window.YEARLY = {
+  log(line) {
+    logEl.append(line + '\n');
+    logEl.scrollTop = logEl.scrollHeight;
+    $('#lg').classList.add('open');
+    $('#lgbtn').textContent = '▾ Журнал кроків';
+  },
+  async done(step, rc) {
+    setRun(step, false);
+    this.log(rc === 0 ? `— ${step}: готово —` : `— ${step}: помилка (код ${rc}) —`);
+    toast(rc === 0 ? `✓ ${step}: готово` : `⚠ ${step}: помилка, дивись журнал`);
+    const prev = RUNNING;
+    RUNNING = null;
+    if (rc === 0 && prev) {
+      PACK_CACHE.clear();
+      await openMonth(prev.month);
+    }
+  }
+};
+
+async function runStep(step, opts = {}) {
+  if (DIRTY && !(await save())) return;
+  if (step === 'export_month' && MONTH_META?.exported && !opts.force) {
+    if (confirm('Цей місяць вже вивантажено. Перевивантажити з Telegram заново?')) opts.force = true;
+    else return;
+  }
+  setRun(step, true);
+  logEl.textContent = '';
+  YEARLY.log(`— Запуск: ${step} (${YEAR}-${String(MONTH).padStart(2, '0')}) —`);
+  RUNNING = { step, year: YEAR, month: MONTH };
+  const r = await api().run(step, YEAR, MONTH, opts.eventId || null, !!opts.force, $('#selOnly').checked);
+  if (r.error) {
+    YEARLY.log(r.error);
+    setRun(step, false);
+    RUNNING = null;
+  }
+}
+
+document.querySelectorAll('[data-step]').forEach(b => {
+  b.addEventListener('click', () => {
+    const step = b.dataset.step;
+    if (step === 'analyze_month' && MONTH_DATA && !confirm('Переаналізувати місяць? Поточні події та ручні правки збережемо в backups/.')) return;
+    runStep(step, { force: step === 'analyze_month' && !!MONTH_DATA });
+  });
+});
+
+$('#montageBtn').onclick = async () => {
+  if (DIRTY && !(await save())) return;
+  const btn = $('#montageBtn');
+  btn.disabled = true;
+  const r = await api().export_montage(YEAR);
+  btn.disabled = false;
+  if (!r?.ok) return toast(r?.error || 'Помилка експорту');
+  toast(`🎬 Експортовано: ${r.events_count} подій, ${r.media_count} медіа`, 'Відкрити папку', () => api().open_folder(r.out_dir));
+};
+
+$('#saveBtn').onclick = save;
+$('#lgbtn').onclick = () => {
+  const o = $('#lg').classList.toggle('open');
+  $('#lgbtn').textContent = (o ? '▾' : '▸') + ' Журнал кроків';
+};
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+    e.preventDefault();
+    save();
+  }
+});
+
+window.addEventListener('pywebviewready', async () => {
+  const init = await api().initial();
+  MONTHS = init.months;
+  const yrs = await api().years();
+  YEAR = init.year;
+  $('#year').replaceChildren(...yrs.map(y => el('option', { value: y, selected: y === YEAR }, String(y))));
+  $('#year').onchange = async e => {
+    if (DIRTY && !(await save())) { e.target.value = String(YEAR); return; }
+    YEAR = parseInt(e.target.value, 10);
+    await openMonth(MONTH);
+  };
+  await openMonth(MONTH);
+});
+</script>
+</body>
+</html>
