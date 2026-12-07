@@ -133,7 +133,7 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
       {%- if it.day_chip %}<span class="news-tile__day">{{ it.day_chip }}</span>{% endif %}
       <h3 class="u-display">{{ it.title }}</h3>
       {%- set ex = (it.lead or ((it.body or '') | string).split('\n\n')[0]) | trim -%}
-      {%- if ex %}<p class="news-tile__sub">{{ ex | truncate(180, false, '…') }}</p>{% endif -%}
+      {%- if ex %}<p class="news-tile__sub">{{ ex | nomarks | truncate(180, false, '…') }}</p>{% endif -%}
     </div>
     <span class="news-tile__go" aria-hidden="true"></span>
   </a>
@@ -254,7 +254,7 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
           <div class="chat__meta"><b class="chat__sender">{{ m.sender }}</b>{% if m.time %}<span class="chat__time">{{ m.time
               }}</span>{% endif %}</div>
           <div class="chat__bubble">
-            <p>{{ m.text }}</p>
+            <p>{{ m.text | inline }}</p>
           </div>
         </div>
       </div>
@@ -281,7 +281,7 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
             {%- elif q.time -%}<span class="chat__time">{{ q.time }}</span>{%- endif -%}
           </figcaption>
           <blockquote class="chat__bubble">
-            <p>{{ q.text }}</p>
+            <p>{{ q.text | inline }}</p>
           </blockquote>
         </div>
       </figure>
@@ -296,7 +296,7 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
       <span class="widget__label">{{ label }}</span>
       <h3 class="hero__name u-display">{{ h.sender }}</h3>
       {% if h.title %}<p class="hero__role">{{ h.title }}</p>{% endif %}
-      {% if h.reason %}<p class="hero__desc">{{ h.reason }}</p>{% endif %}
+      {% if h.reason %}<p class="hero__desc">{{ h.reason | inline }}</p>{% endif %}
     </div>
     <div class="hero__bottom"><span>{{ bottom }}</span>{% if number %}<span class="hero__number">{{ number }}</span>{%
       endif %}</div>
@@ -533,7 +533,7 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
               <div class="short__list">
                 {%- for n in c.short_news %}
                 <div class="short__item"><span class="short__num">{{ '%02d' % loop.index }}</span>
-                  <p>{{ n }}</p>
+                  <p>{{ n | inline }}</p>
                 </div>
                 {%- endfor %}
               </div>
@@ -549,7 +549,7 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
               <div class="joke__main">
                 <div class="joke__mark" aria-hidden="true">“</div>
                 <div class="joke__stack u-js-only" id="jokeStack"></div>
-                <ol class="joke__static u-nojs-only">{% for j in (c.jokes or []) %}<li class="joke__text">{{ j }}</li>{% endfor %}</ol>
+                <ol class="joke__static u-nojs-only">{% for j in (c.jokes or []) %}<li class="joke__text">{{ j | inline }}</li>{% endfor %}</ol>
               </div>
               <div class="joke__actions u-js-only"><button class="btn" type="button" id="nextJoke">Хочу ще</button></div>
             </article>
@@ -1196,7 +1196,7 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
     %}
     {%- if cw_data %}
     <script type="text/plain" id="cwData" data-day="{{ day }}">{{ cw_data }}</script>{% endif %}
-    <script type="application/json" id="tplJokes">{{ (c.jokes or []) | tojson }}</script>
+    <script type="application/json" id="tplJokes">{{ (c.jokes or []) | map('nomarks') | list | tojson }}</script>
     {%- endif %}
 
     <!-- Єдине модальне вікно: деталі статистики та перегляд фото/відео на весь екран -->

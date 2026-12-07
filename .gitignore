@@ -28,6 +28,7 @@ MANIFEST
 /.venv/
 /ffmpeg/
 /data/
+/yearly_data/
 /output/
 # сесія Telegram = повний доступ до акаунта, у git її не можна
 *.session
