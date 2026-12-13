@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from datetime import date as Date
 
+from doc_blocks import doc_flow
+
 # slug — це id шаблону сторінки (tpl-<slug>) і адреса переходу (#<slug>), тож ці назви зайняті самим газетним каркасом
 RESERVED_SLUGS = frozenset({"main", "wordle", "tetris", "quiz", "crossword"})
 
@@ -131,11 +133,13 @@ def tile_classes(n: int) -> list[str]:
     return out
 
 
-def _item(slug, cat, title, lead, body, media_lst, twin=None, day_chip=None) -> dict:
+def _item(slug, cat, title, lead, body, media_lst, twin=None, day_chip=None, src=None) -> dict:
     cover, cover_id = _cover(media_lst)
     return {
         "slug": slug, "cat": cat, "title": title, "lead": lead, "body": body,
         "media": media_lst, "cover": cover, "cover_id": cover_id, "twin": twin, "day_chip": day_chip,
+        # документ з нового редактора (doc_blocks): текст і медіа в потоці; None — шаблон показує body як раніше
+        "doc": doc_flow(src, media_lst) if src else None,
     }
 
 
@@ -163,13 +167,13 @@ def build_news(content, weekly, weekly_picks, media: dict, format_headline_date=
     news.append(_item(
         sl.take(h.get("slug") or "news-day"), "Новина дня", h.get("title"),
         h.get("lead") or h.get("subtitle"), h.get("body"),
-        _media_list(media, h.get("media_ids") or h.get("cover_media_id") or h.get("media_id")),
+        _media_list(media, h.get("media_ids") or h.get("cover_media_id") or h.get("media_id")), src=h,
     ))
     for i, a in enumerate(content.get("articles") or [], 1):
         news.append(_item(
             sl.take(a.get("slug") or f"news-{i}"), a.get("rubric"), a.get("title"),
             a.get("lead") or a.get("subtitle"), a.get("body"),
-            _media_list(media, a.get("media_ids") or a.get("cover_media_id") or a.get("media_id")),
+            _media_list(media, a.get("media_ids") or a.get("cover_media_id") or a.get("media_id")), src=a,
         ))
 
     wc = (weekly or {}).get("content") if weekly else None
@@ -190,6 +194,7 @@ def build_news(content, weekly, weekly_picks, media: dict, format_headline_date=
             pk.get("lead") or pk.get("subtitle"), pk.get("body"),
             _media_list(media, pk.get("media_ids") or pk.get("cover_media_id") or pk.get("media_id")),
             day_chip=_s(pk.get("weekday")).capitalize() or None,  # «Четвер» — над заголовком плитки
+            src=pk,
         ))
 
     for items in (news, recap, picks):

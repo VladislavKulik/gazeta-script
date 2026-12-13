@@ -1,0 +1,2060 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вісник — Редактор</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=PT+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<!-- Editor.js & plugins (free open-source, loaded via jsDelivr) -->
+<script src="https://cdn.jsdelivr.net/npm/@editorjs/editorjs@2.30.7"></script>
+<script src="https://cdn.jsdelivr.net/npm/@editorjs/header@2.8.8"></script>
+<script src="https://cdn.jsdelivr.net/npm/@editorjs/list@2.0.5"></script>
+<script src="https://cdn.jsdelivr.net/npm/@editorjs/quote@2.7.6"></script>
+<script src="https://cdn.jsdelivr.net/npm/@editorjs/table@2.4.3"></script>
+<script src="https://cdn.jsdelivr.net/npm/@editorjs/embed@2.7.6"></script>
+<script src="https://cdn.jsdelivr.net/npm/@editorjs/delimiter@1.4.2"></script>
+<style>
+:root {
+  --bg: #191917;
+  --surface: #20201e;
+  --surface-2: #282825;
+  --surface-hover: #30302c;
+  --border: #33332f;
+  --border-subtle: #262623;
+  --text: #ecece8;
+  --text-2: #a3a39b;
+  --text-3: #6e6e67;
+  --accent: #d97757;
+  --accent-soft: rgba(217, 119, 87, 0.14);
+  --warn: #e5a04b;
+  --warn-soft: rgba(229, 160, 75, 0.12);
+  --ok: #5bb98c;
+  --ok-soft: rgba(91, 185, 140, 0.14);
+  --danger: #e06c65;
+  --danger-soft: rgba(224, 108, 101, 0.12);
+  --sh: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --font-ui: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-serif: 'PT Serif', Georgia, serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-ui); overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; background: none; border: none; outline: none; }
+button { cursor: pointer; }
+button:disabled { opacity: 0.45; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ── BUTTONS & CONTROLS ── */
+.icon-btn {
+  width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center;
+  color: var(--text-2); flex: none;
+}
+.icon-btn:hover, .icon-btn.active { background: var(--surface-2); color: var(--text); }
+
+.btn-primary {
+  height: 30px; padding: 0 13px; border-radius: 7px; background: var(--text); color: var(--bg);
+  font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.btn-primary:hover { opacity: 0.9; }
+.btn-primary.run, .btn-ghost.run { pointer-events: none; }
+.btn-primary.run::after, .btn-ghost.run::after {
+  content: ""; width: 11px; height: 11px; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: sp .7s linear infinite;
+}
+@keyframes sp { to { transform: rotate(360deg); } }
+
+.btn-accent {
+  height: 32px; padding: 0 14px; border-radius: 7px; background: var(--accent); color: #fff;
+  font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.btn-accent:hover { filter: brightness(1.08); }
+
+.btn-ghost {
+  height: 30px; padding: 0 12px; border-radius: 7px; font-size: 12.5px; font-weight: 500;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+  display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+}
+.btn-ghost:hover { background: var(--surface-hover); }
+.btn-ghost.subtle { background: transparent; border-color: transparent; color: var(--text-2); }
+.btn-ghost.subtle:hover { background: var(--surface-2); color: var(--text); }
+.btn-ghost.danger { color: var(--danger); border-color: transparent; background: transparent; }
+.btn-ghost.danger:hover { background: var(--danger-soft); }
+
+.seg {
+  display: flex; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 2px; gap: 2px;
+}
+.seg button {
+  height: 26px; padding: 0 12px; border-radius: 6px; font-size: 12.5px; font-weight: 500;
+  color: var(--text-2);
+}
+.seg button.active { background: var(--surface-hover); color: var(--text); }
+
+/* ── MENUS ── */
+.menuwrap { position: relative; }
+.menu {
+  position: fixed; z-index: 80; min-width: 230px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--sh);
+  padding: 5px; display: flex; flex-direction: column; gap: 2px;
+}
+.menu > button {
+  display: flex; align-items: center; gap: 10px; min-height: 32px;
+  border-radius: 7px; padding: 0 10px; text-align: left; font-size: 13px; color: var(--text);
+}
+.menu > button:hover { background: var(--surface-2); }
+.menu > button.danger { color: var(--danger); }
+.menu > button.danger:hover { background: var(--danger-soft); }
+.menu > button small { margin-left: auto; color: var(--text-3); font-size: 11.5px; }
+.menu hr { border: 0; border-top: 1px solid var(--border-subtle); margin: 4px 6px; }
+.menu .row { display: flex; align-items: center; gap: 8px; padding: 5px 10px; font-size: 13px; color: var(--text-2); }
+.menu .row select {
+  flex: 1; background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 8px; font-size: 12.5px; color: var(--text);
+}
+.menu .lbl { padding: 5px 10px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-3); }
+
+/* ── LAUNCHER SCREEN (Startup Calendar / List) ── */
+.launcher {
+  height: 100vh; overflow-y: auto; background: var(--bg);
+  padding: 48px 24px 80px;
+}
+.launcher-inner { max-width: 780px; margin: 0 auto; }
+.launcher-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  margin-bottom: 32px; padding-bottom: 20px; border-bottom: 1px solid var(--border-subtle);
+}
+.launcher-brand { font: 700 26px var(--font-serif); letter-spacing: 0.01em; }
+.launcher-sub { font-size: 13px; color: var(--text-3); margin-top: 2px; }
+.launcher-actions { display: flex; align-items: center; gap: 12px; }
+
+.issue-card {
+  width: 100%; text-align: left; background: var(--surface); border: 1px solid var(--border-subtle);
+  border-radius: 10px; padding: 15px 18px; display: flex; justify-content: space-between;
+  align-items: center; gap: 16px; margin-bottom: 8px;
+}
+.issue-card:hover { border-color: var(--text-3); background: var(--surface-2); }
+.issue-card-date { font-size: 12px; color: var(--text-3); margin-bottom: 3px; }
+.issue-card-title { font: 600 15.5px/1.35 var(--font-ui); color: var(--text); }
+.issue-card-meta { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.issue-card-meta.chat-only { color: var(--warn); }
+
+.cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.cal-month { font-weight: 600; font-size: 15px; text-transform: capitalize; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.cal-wd { text-align: center; font-size: 12px; color: var(--text-3); padding-bottom: 6px; }
+.cal-day {
+  height: 76px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border-subtle);
+  padding: 8px 10px; display: flex; flex-direction: column; justify-content: space-between;
+  text-align: left; color: var(--text-3); cursor: default;
+}
+.cal-day.empty { background: transparent; border-color: transparent; }
+.cal-day.has-issue { color: var(--text); border-color: var(--border); cursor: pointer; }
+.cal-day.has-issue:hover { background: var(--surface-2); border-color: var(--accent); }
+.cal-day-num { font-size: 13px; font-weight: 500; }
+.cal-day-tag { font-size: 11px; color: var(--accent); font-weight: 600; }
+.cal-day-tag.chat { color: var(--text-3); font-weight: 500; }
+
+/* ── WORKSPACE LAYOUT ── */
+.app { display: grid; grid-template-rows: 48px 1fr auto; height: 100vh; }
+.workspace { display: flex; min-height: 0; position: relative; }
+
+/* ── TOPBAR ── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 12px; background: var(--bg); border-bottom: 1px solid var(--border-subtle);
+  user-select: none; gap: 12px;
+}
+.tb-left, .tb-center, .tb-right { display: flex; align-items: center; gap: 8px; }
+.tb-left { min-width: 180px; }
+.tb-center { flex: 1; justify-content: center; min-width: 0; }
+.tb-right { justify-content: flex-end; min-width: 180px; }
+
+.brand { font: 700 16px var(--font-serif); letter-spacing: 0.01em; color: var(--text); }
+.crumb-cur { font-size: 13.5px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#st { font-size: 12px; color: var(--text-3); white-space: nowrap; }
+#st[data-s=saved] { color: var(--ok); }
+#st[data-s=dirty] { color: var(--warn); }
+#st[data-s=err] { color: var(--danger); }
+
+/* ── LEFT SIDEBAR (VS Code Tree, instant toggle) ── */
+.sidebar-left {
+  width: 260px; flex: none; background: var(--surface); border-right: 1px solid var(--border-subtle);
+  display: flex; flex-direction: column; overflow-y: auto; padding: 10px 8px; user-select: none;
+}
+.sidebar-left.collapsed { display: none; }
+
+.issue-trigger {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 7px 10px; margin-bottom: 12px; text-align: left;
+}
+.issue-trigger:hover { border-color: var(--text-3); background: var(--surface-2); }
+.issue-trigger-date { font-size: 13px; font-weight: 500; color: var(--text); }
+.issue-trigger-sub { font-size: 11.5px; color: var(--text-3); }
+
+.tree { display: flex; flex-direction: column; gap: 1px; }
+.tree-row {
+  display: flex; align-items: center; min-height: 30px; border-radius: 6px;
+  color: var(--text-2); font-size: 13.5px; cursor: pointer; padding-right: 8px;
+}
+.tree-row:hover { background: var(--surface-2); color: var(--text); }
+.tree-row.active { background: var(--surface-hover); color: var(--text); font-weight: 500; }
+
+.tree-chev {
+  width: 26px; height: 30px; display: grid; place-items: center; flex: none;
+  color: var(--text-3);
+}
+.tree-chev:hover { color: var(--text); }
+.tree-chev.empty { visibility: hidden; }
+.tree-chev svg { width: 14px; height: 14px; display: block; }
+.tree-chev.open svg { transform: rotate(90deg); }
+
+.tree-label { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 4px 0; }
+.tree-badge { font-size: 11px; color: var(--text-3); margin-left: 6px; }
+.tree-warn { width: 6px; height: 6px; border-radius: 50%; background: var(--warn); flex: none; margin-left: 6px; }
+
+.tree-children {
+  margin-left: 13px; padding-left: 10px; border-left: 1px solid var(--border-subtle);
+  display: flex; flex-direction: column; gap: 1px;
+}
+.tree-children.collapsed { display: none; }
+.tree-child-row {
+  display: flex; align-items: center; min-height: 28px; padding: 3px 8px;
+  border-radius: 6px; color: var(--text-2); font-size: 13px; cursor: pointer;
+}
+.tree-child-row:hover { background: var(--surface-2); color: var(--text); }
+.tree-child-row.active { background: var(--surface-hover); color: var(--text); font-weight: 500; }
+.tree-child-row .tree-label { padding: 0; }
+
+/* ── CENTER WORKSPACE ── */
+.main { flex: 1; overflow-y: auto; min-width: 0; padding: 32px 48px 100px; }
+.doc-container { max-width: 720px; margin: 0 auto; }
+
+.breadcrumbs {
+  display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-3);
+  margin-bottom: 18px; flex-wrap: wrap;
+}
+.breadcrumbs button { color: var(--text-3); }
+.breadcrumbs button:hover { color: var(--text); text-decoration: underline; }
+.breadcrumbs .bc-sep { color: var(--border); }
+.breadcrumbs .bc-cur { color: var(--text-2); max-width: 420px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.section-head h1 { font: 600 22px var(--font-ui); letter-spacing: -0.01em; }
+.head-actions { display: flex; align-items: center; gap: 8px; }
+
+.empty-state {
+  padding: 40px 20px; text-align: center; color: var(--text-3);
+  border: 1px dashed var(--border); border-radius: 10px; font-size: 13.5px;
+}
+
+/* ── UNIFIED LIST-ROW ── */
+.list-stack { display: flex; flex-direction: column; gap: 2px; }
+.list-row {
+  width: 100%; text-align: left; padding: 14px 14px; margin: 0 -14px; border-radius: 10px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.list-row:last-child { border-bottom-color: transparent; }
+.list-row:hover { background: var(--surface); border-bottom-color: transparent; }
+.list-row.drop-above { box-shadow: 0 -2px 0 var(--accent); }
+.list-row.drop-below { box-shadow: 0 2px 0 var(--accent); }
+.grip { cursor: grab; color: var(--text-3); padding: 4px 2px; user-select: none; font-size: 14px; letter-spacing: -2px; flex: none; }
+.grip:hover { color: var(--text); }
+.list-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.list-row-title {
+  font: 500 15px/1.4 var(--font-ui); color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.list-row-sub {
+  font: 400 13px/1.4 var(--font-ui); color: var(--text-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.list-row-meta {
+  flex: none; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3);
+}
+.rubric-tag {
+  font-size: 11.5px; font-weight: 500; color: var(--accent);
+  background: var(--accent-soft); padding: 3px 9px; border-radius: 6px;
+}
+
+/* ── EDITOR.JS DARK THEME OVERRIDES ── */
+.ed-meta-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin-bottom: 16px; flex-wrap: wrap;
+}
+.ed-meta-fields { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ed-inline-select, .ed-inline-input {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 6px;
+  padding: 4px 10px; font-size: 12.5px; color: var(--text); height: 30px;
+}
+.ed-inline-select option { background: var(--surface); color: var(--text); }
+.ed-inline-input:focus, .ed-inline-select:focus { border-color: var(--accent); }
+
+.editorjs-host { min-height: 220px; }
+.codex-editor__redactor { padding-bottom: 80px !important; }
+.ce-block__content, .ce-toolbar__content { max-width: 100% !important; margin: 0 !important; }
+.ce-paragraph { font: 400 15.5px/1.7 var(--font-ui); color: var(--text); }
+.ce-header { color: var(--text); font-family: var(--font-ui); }
+h1.ce-header { font-size: 30px; font-weight: 700; line-height: 1.22; letter-spacing: -0.02em; padding: 4px 0 8px; }
+h2.ce-header { font-size: 21px; font-weight: 600; line-height: 1.3; padding: 12px 0 4px; }
+h3.ce-header { font-size: 17px; font-weight: 600; }
+.ce-lead-block {
+  font: 400 17px/1.5 var(--font-ui); color: var(--text-2); padding: 4px 0 12px;
+  outline: none; border-bottom: 1px solid var(--border-subtle); margin-bottom: 8px;
+}
+.ce-lead-block:empty::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; }
+
+.ce-toolbar__plus, .ce-toolbar__settings-btn {
+  color: var(--text-3) !important; background: transparent !important; border-radius: 6px !important;
+}
+.ce-toolbar__plus:hover, .ce-toolbar__settings-btn:hover {
+  background: var(--surface-2) !important; color: var(--text) !important;
+}
+.ce-popover, .ce-inline-toolbar, .ce-conversion-toolbar {
+  background: var(--surface) !important; border: 1px solid var(--border) !important;
+  color: var(--text) !important; box-shadow: var(--sh) !important;
+}
+.ce-popover-item:hover, .ce-inline-tool:hover, .ce-conversion-tool:hover, .ce-popover-item--focused {
+  background: var(--surface-2) !important;
+}
+.ce-popover-item__icon, .ce-conversion-tool__icon {
+  background: var(--surface-2) !important; color: var(--text) !important; box-shadow: none !important;
+}
+.ce-popover-item__title, .ce-inline-tool, .ce-conversion-tool { color: var(--text) !important; }
+.cdx-search-field { background: var(--bg) !important; border: 1px solid var(--border) !important; }
+.cdx-search-field__input { color: var(--text) !important; }
+.ce-block--selected .ce-block__content { background: var(--accent-soft) !important; border-radius: 6px; }
+.cdx-quote__text, .cdx-quote__caption {
+  background: var(--surface) !important; border: 1px solid var(--border) !important; color: var(--text) !important;
+}
+.tc-table, .tc-cell, .tc-row { border-color: var(--border) !important; }
+.tc-add-row, .tc-add-column { color: var(--text-3) !important; }
+.tc-add-row:hover, .tc-add-column:hover { background: var(--surface-2) !important; color: var(--text) !important; }
+.ce-inline-tool-input { background: var(--bg) !important; color: var(--text) !important; border-color: var(--border) !important; }
+
+/* Custom ChatMedia Editor.js Block */
+.chat-media-block {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+  padding: 12px; margin: 8px 0;
+}
+.chat-media-block.dragover { border-color: var(--accent); background: var(--accent-soft); }
+.chat-media-preview {
+  width: 100%; max-height: 360px; border-radius: 8px; overflow: hidden;
+  background: var(--bg); display: grid; place-items: center; margin-bottom: 8px;
+}
+.chat-media-preview img, .chat-media-preview video { max-width: 100%; max-height: 360px; object-fit: contain; }
+.chat-media-empty {
+  padding: 24px; text-align: center; color: var(--text-3); border: 1px dashed var(--border);
+  border-radius: 8px; cursor: pointer;
+}
+.chat-media-empty:hover { border-color: var(--accent); color: var(--text); }
+.chat-media-cap {
+  width: 100%; font-size: 13px; color: var(--text-2); padding: 4px 2px;
+}
+
+/* Article illustrations strip & quote warnings */
+.ed-warn-stack { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 18px; }
+.ed-warn {
+  background: var(--warn-soft); border-left: 3px solid var(--warn); border-radius: 0 8px 8px 0;
+  padding: 10px 14px; font-size: 13px; color: var(--text); display: flex;
+  align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.ed-warn > div { flex: 1; min-width: 200px; }
+.ed-warn small { display: block; color: var(--text-2); margin-top: 2px; }
+
+.media-section { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border-subtle); }
+.chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.chip {
+  position: relative; width: 124px; height: 90px; border-radius: 10px; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--border); display: grid; place-items: center;
+}
+.chip img, .chip video { width: 100%; height: 100%; object-fit: cover; }
+.chip .x, .chip .cv {
+  position: absolute; top: 4px; border-radius: 5px; background: rgba(0,0,0,0.7);
+  color: #fff; font-size: 11px; padding: 2px 6px;
+}
+.chip .x { right: 4px; } .chip .cv { left: 4px; }
+.chip .rb {
+  position: absolute; left: 0; right: 0; bottom: 0; background: var(--accent);
+  color: #fff; font-size: 10.5px; text-align: center; line-height: 18px;
+}
+.addm {
+  width: 124px; height: 90px; border: 1px dashed var(--border); border-radius: 10px;
+  color: var(--text-3); font-size: 12.5px;
+}
+.addm:hover, .addm.dragover { border-color: var(--accent); color: var(--text); background: var(--accent-soft); }
+
+/* ── QUOTES REDESIGN (Clean card, no border-left, no serif/italic) ── */
+.quote-card-stage {
+  background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 12px;
+  padding: 20px 24px; margin-bottom: 18px;
+}
+.quote-stage-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.avatar {
+  width: 32px; height: 32px; border-radius: 50%; background: var(--accent-soft);
+  color: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 600; flex: none;
+}
+.quote-stage-author { font-size: 14px; font-weight: 600; color: var(--text); }
+.quote-stage-time { font-size: 12.5px; color: var(--text-3); }
+.quote-stage-text { font-size: 16px; line-height: 1.6; color: var(--text); }
+.quote-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pick-banner {
+  margin-top: 16px; padding: 12px 16px; border-radius: 8px;
+  background: var(--accent-soft); border: 1px solid rgba(217, 119, 87, 0.35);
+  font-size: 13px; color: var(--text); display: flex; justify-content: space-between; align-items: center; gap: 12px;
+}
+
+/* ── STRUCTURED FORMS (Issue, Word, Dialogue, Raw) ── */
+.clean-field { margin-bottom: 20px; }
+.clean-label {
+  display: block; font-size: 11.5px; font-weight: 600; color: var(--text-3);
+  margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.clean-input {
+  width: 100%; font-size: 15px; color: var(--text); padding: 8px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.clean-input:focus { border-bottom-color: var(--accent); }
+.clean-area {
+  width: 100%; min-height: 76px; font-size: 15px; line-height: 1.6; color: var(--text);
+  padding: 8px 0; border-bottom: 1px solid var(--border-subtle); resize: vertical;
+}
+.clean-area:focus { border-bottom-color: var(--accent); }
+.clean-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
+
+.word-hero {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 14px;
+  padding-bottom: 22px; margin-bottom: 22px; border-bottom: 1px solid var(--border-subtle);
+}
+.word-tiles { display: flex; gap: 8px; flex-wrap: wrap; }
+.word-tile {
+  width: 46px; height: 46px; border-radius: 10px; background: var(--surface-2);
+  border: 1px solid var(--border); display: grid; place-items: center;
+  font: 700 20px var(--font-ui); text-transform: uppercase; color: var(--text);
+}
+.dict-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; align-items: center; }
+.dict-chip {
+  font-size: 13px; background: var(--surface-2); border-radius: 6px; padding: 4px 8px;
+  color: var(--text-2); display: inline-flex; align-items: center; gap: 6px;
+}
+.dict-chip button { color: var(--text-3); font-size: 11px; }
+.dict-chip button:hover { color: var(--danger); }
+
+.dlg-bubble {
+  background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 8px; display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+}
+.dlg-bubble-body { flex: 1; min-width: 0; }
+.dlg-bubble-head { display: flex; gap: 10px; align-items: baseline; font-size: 12.5px; margin-bottom: 4px; }
+
+.raw-area {
+  width: 100%; min-height: 55vh; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px; font: 12.5px/1.55 Consolas, monospace; color: var(--text); resize: vertical;
+}
+.raw-area.bad { border-color: var(--danger); }
+
+/* ── RIGHT SIDEBAR (Stable tabs, instant toggle) ── */
+.sidebar-right {
+  width: 350px; flex: none; background: var(--surface); border-left: 1px solid var(--border-subtle);
+  display: flex; flex-direction: column; min-height: 0;
+}
+.sidebar-right.collapsed { display: none; }
+
+.rtabs { display: flex; border-bottom: 1px solid var(--border-subtle); padding: 0 12px; gap: 16px; flex: none; }
+.rtabs button {
+  height: 40px; font-size: 13px; font-weight: 500; color: var(--text-2);
+  border-bottom: 2px solid transparent; display: flex; align-items: center; gap: 6px;
+}
+.rtabs button:hover { color: var(--text); }
+.rtabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+.rtabs .cnt { font-size: 11px; background: var(--surface-2); padding: 1px 6px; border-radius: 10px; color: var(--text-2); }
+.rtabs .cnt.warn { background: var(--warn-soft); color: var(--warn); }
+
+.sfilters { padding: 10px 12px; border-bottom: 1px solid var(--border-subtle); display: flex; flex-direction: column; gap: 8px; flex: none; }
+.sfilters .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.search-input {
+  width: 100%; height: 32px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 7px; padding: 0 10px; font-size: 13px;
+}
+.search-input:focus { border-color: var(--accent); }
+.fpill {
+  height: 24px; padding: 0 9px; border-radius: 12px; font-size: 12px;
+  border: 1px solid var(--border); color: var(--text-2); background: var(--bg);
+}
+.fpill.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
+
+.rbody { flex: 1; overflow-y: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.chat-msg {
+  background: var(--surface-2); border-radius: 8px; padding: 8px 11px; font-size: 13px;
+  border: 1px solid transparent; cursor: pointer; word-break: break-word;
+}
+.chat-msg:hover { border-color: var(--border); }
+.chat-msg.sel { background: var(--accent-soft); border-color: var(--accent); }
+.chat-msg.pickable { border-color: rgba(217, 119, 87, 0.45); }
+.chat-msg.pickable:hover { background: var(--accent-soft); border-color: var(--accent); }
+.chat-msg.fwd { opacity: 0.78; }
+.chat-msg-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 3px; }
+.chat-author { font-weight: 600; color: var(--accent); }
+.chat-time { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.chat-rep { font-size: 11.5px; color: var(--text-3); background: var(--bg); padding: 2px 7px; border-radius: 5px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-desc { display: block; font-size: 11.5px; color: var(--text-3); font-style: italic; margin: 3px 0; }
+.chat-msg mark { background: #e5a04b; color: #191917; border-radius: 2px; padding: 0 2px; }
+.mthumb { width: 100%; max-width: 220px; height: 120px; border-radius: 7px; overflow: hidden; background: var(--bg); margin: 4px 0; display: grid; place-items: center; }
+.mthumb img, .mthumb video { width: 100%; height: 100%; object-fit: cover; }
+
+.sfoot {
+  padding: 10px 12px; border-top: 1px solid var(--border-subtle); background: var(--bg);
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center; flex: none;
+}
+.sfoot .ro { flex: 1; font-size: 12px; color: var(--text-3); min-width: 100px; }
+
+.iss-row {
+  width: 100%; text-align: left; padding: 9px 10px; border-radius: 8px;
+  background: var(--surface-2); display: flex; gap: 10px; align-items: flex-start; font-size: 13px;
+}
+.iss-row:hover { background: var(--surface-hover); }
+.iss-dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex: none; background: var(--text-3); }
+.iss-dot.warn { background: var(--warn); } .iss-dot.error { background: var(--danger); }
+.iss-row small { display: block; color: var(--text-3); font-size: 11.5px; margin-top: 2px; }
+
+.ver-row {
+  padding: 10px; border-radius: 8px; background: var(--surface-2);
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 13px;
+}
+.ver-row small { display: block; color: var(--text-3); font-size: 11.5px; }
+
+/* ── LOG & TOASTS ── */
+#lg { background: var(--surface); border-top: 1px solid var(--border-subtle); }
+#lg pre { margin: 0; padding: 8px 16px; height: 140px; overflow: auto; font: 12px/1.5 Consolas, monospace; display: none; white-space: pre-wrap; color: var(--text-2); }
+#lg.open pre { display: block; }
+#lg button { width: 100%; text-align: left; padding: 5px 14px; color: var(--text-3); font-size: 12px; }
+#lg button:hover { color: var(--text); }
+
+#toasts { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); display: flex; flex-direction: column; gap: 8px; z-index: 99; }
+.toast {
+  background: var(--text); color: var(--bg); border-radius: 9px; padding: 8px 14px;
+  box-shadow: var(--sh); display: flex; gap: 12px; align-items: center; font-size: 13px; font-weight: 500;
+}
+.toast button { color: var(--accent); font-weight: 600; }
+
+/* ── DIALOGS ── */
+dialog {
+  margin: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  color: var(--text); width: min(740px, 92vw); padding: 20px; box-shadow: var(--sh);
+}
+dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+dialog h3 { margin: 0 0 12px; font: 600 18px var(--font-ui); }
+dialog input[type=text], dialog input[type=date] {
+  width: 100%; height: 36px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 8px; padding: 0 12px; font-size: 14px; margin: 6px 0 12px;
+}
+.dlg-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; align-items: center; }
+
+dialog.sheet { width: min(960px, 94vw); height: min(86vh, 820px); padding: 0; overflow: hidden; }
+dialog.sheet[open] { display: flex; flex-direction: column; }
+.sh { padding: 14px 18px 10px; border-bottom: 1px solid var(--border-subtle); }
+.sh-top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sh-top h3 { margin: 0; }
+.sh-top .ro { flex: 1; font-size: 12.5px; color: var(--text-3); }
+.chips2 { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.msgs { flex: 1; overflow-y: auto; padding: 12px 18px; background: var(--bg); display: flex; flex-direction: column; gap: 6px; }
+.ft { padding: 12px 18px; border-top: 1px solid var(--border-subtle); display: flex; gap: 10px; align-items: center; }
+.tray { flex: 1; display: flex; gap: 6px; flex-wrap: wrap; max-height: 54px; overflow: auto; }
+.fchip { display: inline-flex; gap: 6px; align-items: center; background: var(--accent-soft); color: var(--accent); border-radius: 6px; padding: 3px 8px; font-size: 12px; }
+
+.diff { display: grid; grid-template-columns: 22px 1fr 1fr; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border-subtle); font-size: 13px; }
+.diff.wide { grid-template-columns: 22px 1fr; }
+.diff b { display: block; color: var(--text-3); font-size: 11.5px; margin-bottom: 3px; }
+.diff .new { background: var(--surface-2); padding: 6px 8px; border-radius: 7px; }
+.diff del { background: var(--danger-soft); color: var(--danger); text-decoration: line-through; }
+.diff ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; }
+.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-height: 54vh; overflow: auto; }
+.cmp .col { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+.cmp .col.new { background: var(--surface-2); }
+.cmp ol { padding-left: 18px; margin-top: 6px; }
+.flash { animation: fl 1.2s; }
+@keyframes fl { 0%, 60% { box-shadow: 0 0 0 2px var(--accent); } }
+</style>
+</head>
+<body>
+
+<!-- ── SCREEN 1: LAUNCHER (Calendar / List of issues) ── -->
+<section class="launcher" id="launcher-screen">
+  <div class="launcher-inner">
+    <header class="launcher-head">
+      <div>
+        <div class="launcher-brand">Вісник</div>
+        <div class="launcher-sub">Оберіть випуск для редагування або створіть новий</div>
+      </div>
+      <div class="launcher-actions">
+        <div class="seg" id="launcher-seg">
+          <button class="active" data-imode="list">Список</button>
+          <button data-imode="cal">Календар</button>
+        </div>
+        <button class="btn-primary" id="launcher-new-btn">+ Новий випуск</button>
+      </div>
+    </header>
+    <div id="launcher-body"></div>
+  </div>
+</section>
+
+<!-- ── SCREEN 2: WORKSPACE ── -->
+<div class="app" id="workspace-screen" hidden>
+  <header class="topbar">
+    <div class="tb-left">
+      <button class="icon-btn active" id="btn-left" title="Сховати/показати меню">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+      </button>
+      <span class="brand">Вісник</span>
+    </div>
+
+    <div class="tb-center">
+      <span class="crumb-cur" id="crumb-cur">Новини</span>
+    </div>
+
+    <div class="tb-right">
+      <span id="st" data-s=""></span>
+      <button class="icon-btn" id="open-browser-btn" title="Відкрити зібрану газету в новому вікні">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+      </button>
+      <button class="btn-primary" data-step="render" title="Зібрати HTML/PDF">Зібрати</button>
+      <div class="menuwrap">
+        <button class="icon-btn" id="morebtn" title="Ще: новий випуск, експорт, генерація, шаблон">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+        </button>
+        <div id="moremenu" class="menu" hidden>
+          <button id="newbtn">Новий випуск…</button>
+          <hr>
+          <button data-step="export">Експорт чату<small>крок 1</small></button>
+          <button data-step="generate">Згенерувати моделлю<small>крок 2</small></button>
+          <hr>
+          <div class="lbl">Збирання</div>
+          <div class="row"><select id="tpl" aria-label="Шаблон газети"></select></div>
+          <label class="row"><input type="checkbox" id="quick" checked> Швидко, без PDF</label>
+          <hr>
+          <button id="logbtn2">Журнал кроків</button>
+        </div>
+      </div>
+      <button class="icon-btn active" id="btn-right" title="Сховати/показати праву панель">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar-left" id="sidebar-left">
+      <button class="issue-trigger" id="btn-back-launcher" title="До списку випусків">
+        <div>
+          <div class="issue-trigger-date" id="cur-issue-date">—</div>
+          <div class="issue-trigger-sub" id="cur-issue-sub">Усі випуски</div>
+        </div>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-3)"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+      <div class="tree" id="tree"></div>
+    </aside>
+
+    <main class="main" id="main"></main>
+
+    <aside class="sidebar-right" id="sidebar-right">
+      <div class="rtabs">
+        <button class="active" data-rtab="chat">Чат <span class="cnt" id="cnt-chat"></span></button>
+        <button data-rtab="check">Перевірка <span class="cnt" id="cnt-check"></span></button>
+        <button data-rtab="versions">Версії</button>
+      </div>
+      <div id="rside-content" style="display:flex;flex-direction:column;flex:1;min-height:0"></div>
+    </aside>
+  </div>
+
+  <div id="lg"><button id="lgbtn">▸ Журнал кроків</button><pre id="log"></pre></div>
+</div>
+
+<div id="toasts"></div>
+<dialog id="dlg"></dialog>
+<datalist id="senders"></datalist>
+
+<script>
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+};
+const api = () => window.pywebview?.api;
+const getIn = (o, p) => p ? p.split('.').filter(Boolean).reduce((a, k) => (a == null ? a : a[k]), o) : o;
+const setIn = (o, p, v) => { const ks = p.split('.'), last = ks.pop(); ks.reduce((a, k) => (a[k] ??= {}), o)[last] = v; };
+const join = (a, b) => (a ? a + '.' + b : b);
+const plain = s => String(s ?? '').replace(/<[^>]+>/g, '').replace(/\*+/g, '').replace(/\s+/g, ' ').trim();
+const initials = name => (name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const localISO = (t = new Date()) => new Date(t.getTime() - t.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+const fmtShort = d => new Date(d + 'T12:00').toLocaleDateString('uk-UA', { weekday: 'short', day: 'numeric', month: 'long' });
+const fmtDate = d => new Date(d + 'T12:00').toLocaleDateString('uk-UA', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' });
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const quoteOf = m => String(m?.text || '').replace(/^\[[^\]]*\]\s*/, '').trim();
+
+// ── STATE ──
+let S = null, P = null, date = null, blocks = [], DS = [], MSG = [], MSGMAP = new Map(), SENDERS = [], CHECK = [];
+let dirty = false, saveTimer = null, chkTimer = null, running = null, chain = null, activeEditor = null;
+let mediaCache = {};
+let state = {
+  screen: 'launcher',
+  issueMode: 'list',
+  calYear: new Date().getFullYear(),
+  calMonth: new Date().getMonth(),
+  view: 'news',
+  rtab: 'chat',
+  pickingQuoteIdx: null,
+  expanded: { news: true, quotes: false, short: false, jokes: false, custom: false }
+};
+const CS = { q: '', media: false, noreply: false, sel: new Map(), limit: 300 };
+
+const CHEV_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>`;
+
+// ── STATUS & AUTOSAVE ──
+function setStatus(s) {
+  const e = $('#st'); if (!e) return;
+  e.dataset.s = s;
+  e.textContent = { saved: 'Збережено', dirty: 'Зміни…', saving: 'Зберігаю…', err: 'Не збережено!', '': '' }[s] || '';
+}
+function touch() {
+  dirty = true; setStatus('dirty');
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => save(), 1500);
+}
+function toast(msg, action, cb) {
+  const t = el('div', { class: 'toast' }, msg, action ? el('button', { onclick: () => { cb(); t.remove(); } }, action) : null);
+  $('#toasts').append(t);
+  setTimeout(() => t.remove(), action ? 6500 : 2600);
+}
+async function save() {
+  if (!P || !api()) return true;
+  clearTimeout(saveTimer); setStatus('saving');
+  const r = await api().save(date, P);
+  if (r?.ok) {
+    dirty = false; setStatus('saved');
+    clearTimeout(chkTimer); chkTimer = setTimeout(refreshCheck, 400);
+    return true;
+  }
+  setStatus('err'); return false;
+}
+
+// ── POPUP MENU ──
+let menuEl = null;
+function closeMenu() { menuEl?.remove(); menuEl = null; $('#moremenu').hidden = true; }
+function popMenu(anchor, items) {
+  closeMenu();
+  const r = anchor.getBoundingClientRect();
+  menuEl = el('div', {
+    class: 'menu',
+    style: `top:${r.bottom + 6}px;left:${Math.max(8, Math.min(innerWidth - 250, r.right - 230))}px`
+  }, items.filter(Boolean).map(it => it === '-'
+    ? el('hr')
+    : el('button', { class: it.danger ? 'danger' : '', onclick: e => { e.stopPropagation(); closeMenu(); it.run(); } },
+        it.label, it.note ? el('small', {}, it.note) : null)));
+  document.body.append(menuEl);
+}
+addEventListener('mousedown', e => { if (!e.target.closest('.menu') && !e.target.closest('#morebtn')) closeMenu(); });
+
+// ── CUSTOM EDITOR.JS TOOLS (Lead + ChatMedia) ──
+class LeadTool {
+  static get toolbox() { return { title: 'Лід', icon: '<b>L</b>' }; }
+  constructor({ data }) { this.data = { text: data?.text || '' }; }
+  render() {
+    this.el = el('div', { class: 'ce-lead-block', contenteditable: 'true', 'data-placeholder': 'Короткий лід (тизер)...' });
+    this.el.innerHTML = this.data.text || '';
+    return this.el;
+  }
+  save(elNode) { return { text: elNode.innerHTML.trim() }; }
+}
+
+class ChatMediaTool {
+  static get toolbox() {
+    return {
+      title: 'Медіа з чату',
+      icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>'
+    };
+  }
+  constructor({ data, api: edApi }) {
+    this.data = { media_id: data?.media_id || null, caption: data?.caption || '' };
+    this.edApi = edApi;
+  }
+  render() {
+    this.wrap = el('div', { class: 'chat-media-block' });
+    this.wrap.addEventListener('dragover', e => {
+      if (e.dataTransfer.types.includes('application/x-msg')) { e.preventDefault(); this.wrap.classList.add('dragover'); }
+    });
+    this.wrap.addEventListener('dragleave', () => this.wrap.classList.remove('dragover'));
+    this.wrap.addEventListener('drop', e => {
+      e.preventDefault(); this.wrap.classList.remove('dragover');
+      const m = MSGMAP.get(+e.dataTransfer.getData('application/x-msg'));
+      if (m?.media_id) { this.data.media_id = m.media_id; this.paint(); touch(); }
+    });
+    this.paint();
+    return this.wrap;
+  }
+  paint() {
+    this.wrap.replaceChildren();
+    if (!this.data.media_id) {
+      const btn = el('div', {
+        class: 'chat-media-empty',
+        onclick: () => pickMessages({ media: true }, ([m]) => {
+          if (m?.media_id) { this.data.media_id = m.media_id; this.paint(); touch(); }
+        })
+      }, '+ Обрати фото / відео з чату (або перетягніть сюди)');
+      this.wrap.append(btn);
+      return;
+    }
+    const prev = el('div', { class: 'chat-media-preview' }, el('small', { style: 'color:var(--text-3)' }, 'Завантаження медіа…'));
+    getMedia(this.data.media_id).then(m => { prev.replaceChildren(mediaEl(m)); });
+    const cap = el('input', {
+      type: 'text', class: 'chat-media-cap', placeholder: 'Підпис до медіа (необов\'язково)…',
+      value: this.data.caption || '', oninput: e => { this.data.caption = e.target.value; }
+    });
+    const chg = el('button', {
+      type: 'button', class: 'btn-ghost subtle', style: 'font-size:11.5px;height:24px;margin-top:4px',
+      onclick: () => pickMessages({ media: true }, ([m]) => {
+        if (m?.media_id) { this.data.media_id = m.media_id; this.paint(); touch(); }
+      })
+    }, 'Замінити медіа');
+    this.wrap.append(prev, cap, chg);
+  }
+  save() { return { media_id: this.data.media_id, caption: this.data.caption }; }
+}
+
+// ── EDITOR.JS SERIALIZATION HELPERS ──
+const mdToInlineHtml = s => esc(s || '')
+  .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+  .replace(/(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)/g, '<i>$1</i>');
+
+const inlineHtmlToMd = html => {
+  const tmp = el('div'); tmp.innerHTML = html || '';
+  const walk = n => {
+    if (n.nodeType === 3) return n.nodeValue.replace(/\u00a0/g, ' ');
+    if (n.nodeName === 'BR') return '\n';
+    const inner = [...n.childNodes].map(walk).join('');
+    if (/^(B|STRONG)$/.test(n.nodeName)) return inner.trim() ? `**${inner}**` : inner;
+    if (/^(I|EM)$/.test(n.nodeName)) return inner.trim() ? `*${inner}*` : inner;
+    if (n.nodeName === 'A') return `[${inner}](${n.getAttribute('href') || ''})`;
+    return inner;
+  };
+  return walk(tmp).trim();
+};
+
+function textToBlocks(text) {
+  const parts = String(text || '').split(/\n+/).map(p => p.trim()).filter(Boolean);
+  if (!parts.length) return [{ type: 'paragraph', data: { text: '' } }];
+  return parts.map(p => ({ type: 'paragraph', data: { text: mdToInlineHtml(p) } }));
+}
+
+function blocksToText(blks) {
+  return (blks || []).map(b => {
+    if (b.type === 'paragraph') return inlineHtmlToMd(b.data?.text || '');
+    if (b.type === 'header') return inlineHtmlToMd(b.data?.text || '');
+    if (b.type === 'quote') return `«${inlineHtmlToMd(b.data?.text || '')}»`;
+    if (b.type === 'list') {
+      const items = b.data?.items || [];
+      return items.map((it, idx) => {
+        const txt = typeof it === 'string' ? it : (it.content || '');
+        return (b.data?.style === 'ordered' ? `${idx + 1}. ` : '• ') + inlineHtmlToMd(txt);
+      }).join('\n');
+    }
+    if (b.type === 'table') {
+      return (b.data?.content || []).map(row => row.map(inlineHtmlToMd).join(' | ')).join('\n');
+    }
+    if (b.type === 'embed') return b.data?.source || b.data?.embed || '';
+    return '';
+  }).filter(Boolean).join('\n\n');
+}
+
+async function destroyActiveEditor() {
+  if (activeEditor?.instance) {
+    try { await activeEditor.instance.destroy(); } catch {}
+  }
+  activeEditor = null;
+}
+
+function mountEditorJS(holder, initialBlocks, onChange, { allowMedia = true, allowLead = false } = {}) {
+  if (!window.EditorJS) {
+    const ta = el('textarea', { class: 'clean-area', style: 'min-height:240px', placeholder: 'Editor.js не завантажився (офлайн). Звичайний текст…' });
+    ta.value = blocksToText(initialBlocks);
+    ta.addEventListener('input', () => onChange([{ type: 'paragraph', data: { text: mdToInlineHtml(ta.value) } }]));
+    holder.append(ta);
+    return;
+  }
+  const tools = {};
+  if (window.Header) tools.header = { class: Header, inlineToolbar: true, config: { levels: [1, 2, 3], defaultLevel: 2 } };
+  if (allowLead) tools.lead = { class: LeadTool, inlineToolbar: true };
+  if (window.EditorjsList || window.List) tools.list = { class: window.EditorjsList || window.List, inlineToolbar: true };
+  if (window.Quote) tools.quote = { class: Quote, inlineToolbar: true };
+  if (window.Table) tools.table = { class: Table, inlineToolbar: true };
+  if (window.Embed) tools.embed = { class: Embed };
+  if (window.Delimiter) tools.delimiter = Delimiter;
+  if (allowMedia) tools.chatMedia = ChatMediaTool;
+
+  let changeTimer = null;
+  const ed = new EditorJS({
+    holder,
+    placeholder: 'Пишіть текст або натисніть «/» щоб додати блок…',
+    tools,
+    data: { blocks: initialBlocks },
+    onChange: () => {
+      clearTimeout(changeTimer);
+      changeTimer = setTimeout(async () => {
+        try {
+          const out = await ed.save();
+          onChange(out.blocks || []);
+        } catch {}
+      }, 220);
+    }
+  });
+  activeEditor = { instance: ed, allowMedia };
+}
+
+// ── BLOCKS & DATA HELPERS ──
+function buildBlocks() {
+  const covered = new Set();
+  for (const b of S.blocks) {
+    covered.add(b.path);
+    if (b.head) covered.add(b.head);
+    (b.fields || []).forEach(f => covered.add(join(b.path, f.key)));
+  }
+  const skip = new Set(['date', 'model', 'generated_at', 'content']);
+  const extra = [];
+  const add = p => {
+    if (covered.has(p)) return;
+    if (p === 'word') extra.push({ id: 'word', title: 'Слово дня', path: 'word', special: 'word' });
+    else extra.push({ id: 'raw:' + p, title: p.replace(/^content\./, ''), path: p, raw: true });
+  };
+  Object.keys(P).filter(k => !skip.has(k)).forEach(add);
+  Object.keys(P.content || {}).forEach(k => add('content.' + k));
+  blocks = [...S.blocks, ...extra];
+}
+
+function itemsOf(b) {
+  if (!P || !b) return [];
+  if (b.head) return [getIn(P, b.head), ...(getIn(P, b.path) || [])].filter(Boolean);
+  const v = getIn(P, b.path);
+  return Array.isArray(v) ? v : [];
+}
+
+function commitHead(b, arr) {
+  const oldH = getIn(P, b.head);
+  arr.forEach((it, i) => {
+    if (i === 0) {
+      if (it !== oldH) it.rubric = 'Головне';
+      it.id = 'headline';
+      if (it.lead) it.subtitle = it.lead;
+    } else {
+      if (it === oldH) it.rubric = 'Новини';
+      if (!it.id || it.id === 'headline') it.id = it.slug = 'article-' + (Date.now() % 100000) + '-' + i;
+    }
+  });
+  setIn(P, b.head, arr[0]);
+  setIn(P, b.path, arr.slice(1));
+}
+
+function saveList(b, arr) {
+  if (b.head) commitHead(b, arr);
+  else setIn(P, b.path, arr);
+  touch();
+  renderTree();
+}
+
+// ── QUOTE VERIFICATION ──
+const norm = t => String(t || '').toLowerCase().replace(/ё/g, 'е').replace(/[’ʼ`]/g, "'").replace(/[^\p{L}\p{N}']+/gu, ' ').trim();
+const QRE = /«([^«»]{2,400})»/g;
+let CHAT_NORM = '', CHAT_SETS = [], QCACHE = new Map();
+function indexChat() {
+  const parts = [];
+  MSG.forEach((m, i) => {
+    parts.push({ t: m.text, m });
+    let run = m.text;
+    for (let j = i + 1; j < Math.min(i + 3, MSG.length) && MSG[j].sender === m.sender; j++) {
+      run += ' ' + MSG[j].text; parts.push({ t: run, m });
+    }
+    if (m.desc) parts.push({ t: m.desc, m });
+  });
+  CHAT_NORM = parts.map(p => norm(p.t)).join(' | ');
+  CHAT_SETS = parts.map(p => ({ set: new Set(norm(p.t).split(' ')), m: p.m }));
+  QCACHE = new Map();
+}
+function quoteState(q) {
+  if (QCACHE.has(q)) return QCACHE.get(q);
+  const n = norm(q), words = n ? n.split(' ') : [];
+  let r = null;
+  if (n && CHAT_NORM.includes(n)) r = { ok: true };
+  else if (words.length >= 3) {
+    const qs = new Set(words); let best = null, bs = 0;
+    for (const c of CHAT_SETS) {
+      let k = 0; qs.forEach(w => c.set.has(w) && k++);
+      const sc = k / qs.size;
+      if (sc > bs) { bs = sc; best = c.m; }
+    }
+    r = bs >= 0.8 ? { ok: true } : { ok: false, best: bs >= 0.3 && !best?.fwd ? best : null };
+  }
+  QCACHE.set(q, r); return r;
+}
+
+// ── MEDIA ──
+async function getMedia(id) {
+  mediaCache[date] ??= {};
+  return (mediaCache[date][id] ??= api().media_get(date, id));
+}
+function mediaEl(m) {
+  if (!m) return el('small', {}, '—');
+  if (m.kind === 'gif' || m.kind === 'video_sticker') return el('video', { src: m.data, autoplay: true, loop: true, muted: true, playsinline: true });
+  if (m.kind === 'animated_sticker') return el('span', {}, m.emoji || '🙂');
+  return el('img', { src: m.data, alt: '' });
+}
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; io.unobserve(e.target);
+  getMedia(e.target.dataset.id).then(m => {
+    e.target.prepend(mediaEl(m));
+    if (m?.desc) e.target.title = m.desc;
+  });
+}), { rootMargin: '250px' });
+const lazyChip = (id, cls = 'chip', ...kids) => { const c = el('div', { class: cls, 'data-id': id }, ...kids); io.observe(c); return c; };
+
+// ── SCREEN 1: LAUNCHER (LIST + CALENDAR) ──
+function showLauncher() {
+  state.screen = 'launcher';
+  state.pickingQuoteIdx = null;
+  $('#workspace-screen').hidden = true;
+  $('#launcher-screen').hidden = false;
+  renderLauncher();
+}
+
+function renderLauncher() {
+  const body = $('#launcher-body');
+  if (!DS.length) {
+    body.replaceChildren(el('div', { class: 'empty-state' }, 'У папці data/ ще немає випусків. Натисніть «+ Новий випуск».'));
+    return;
+  }
+  if (state.issueMode === 'list') {
+    const sorted = [...DS].sort((a, b) => b.date.localeCompare(a.date));
+    body.replaceChildren(...sorted.map(it => el('button', {
+      class: 'issue-card', onclick: () => openIssue(it.date)
+    },
+      el('div', {},
+        el('div', { class: 'issue-card-date' }, it.date),
+        el('div', { class: 'issue-card-title' }, fmtDate(it.date))),
+      el('div', { class: 'issue-card-meta' + (it.paper ? '' : ' chat-only') },
+        it.paper ? 'Газета' : it.chat ? 'Лише чат' : 'Порожньо'))));
+  } else {
+    const y = state.calYear, m = state.calMonth;
+    const first = new Date(y, m, 1);
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+    const offset = (first.getDay() + 6) % 7; // Mon=0
+    const byIso = new Map(DS.map(x => [x.date, x]));
+    const monthName = first.toLocaleDateString('uk-UA', { month: 'long', year: 'numeric' });
+    const wds = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'];
+    const grid = el('div', { class: 'cal-grid' },
+      ...wds.map(w => el('div', { class: 'cal-wd' }, w)),
+      ...Array.from({ length: offset }, () => el('div', { class: 'cal-day empty' })));
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const it = byIso.get(iso);
+      if (it) {
+        grid.append(el('button', {
+          class: 'cal-day has-issue', onclick: () => openIssue(iso), title: fmtDate(iso)
+        },
+          el('span', { class: 'cal-day-num' }, String(d)),
+          el('span', { class: 'cal-day-tag' + (it.paper ? '' : ' chat') }, it.paper ? 'Випуск' : 'Чат')));
+      } else {
+        grid.append(el('div', { class: 'cal-day' }, el('span', { class: 'cal-day-num' }, String(d))));
+      }
+    }
+    body.replaceChildren(
+      el('div', { class: 'cal-head' },
+        el('button', { class: 'btn-ghost', onclick: () => { state.calMonth--; if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; } renderLauncher(); } }, '‹'),
+        el('span', { class: 'cal-month' }, monthName),
+        el('button', { class: 'btn-ghost', onclick: () => { state.calMonth++; if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; } renderLauncher(); } }, '›')),
+      grid);
+  }
+}
+
+async function openIssue(d) {
+  if (dirty && !(await save())) return;
+  state.screen = 'workspace';
+  $('#launcher-screen').hidden = true;
+  $('#workspace-screen').hidden = false;
+  await load(d);
+}
+
+// ── TREE RENDER (VS Code style) ──
+function hasWarn(blockId, itemIdx = null) {
+  return CHECK.some(x => x.level !== 'info' && x.block === blockId && (itemIdx == null || x.item === itemIdx));
+}
+
+function renderTree() {
+  const box = $('#tree'); box.replaceChildren();
+  if (!P) return;
+  for (const b of blocks) {
+    const isList = !b.raw && (b.list || b.strings);
+    const arr = isList ? itemsOf(b) : null;
+    const isOpen = !!state.expanded[b.id];
+    const chev = el('span', {
+      class: 'tree-chev' + (isList ? (isOpen ? ' open' : '') : ' empty'),
+      onclick: e => { if (!isList) return; e.stopPropagation(); state.expanded[b.id] = !state.expanded[b.id]; renderTree(); }
+    });
+    chev.innerHTML = CHEV_SVG;
+
+    const row = el('div', {
+      class: 'tree-row' + (state.view === b.id ? ' active' : ''),
+      onclick: () => openView(b.id)
+    },
+      chev,
+      el('span', { class: 'tree-label' }, b.title),
+      !isList && hasWarn(b.id) ? el('span', { class: 'tree-warn' }) : null,
+      isList ? el('span', { class: 'tree-badge' }, String(arr.length)) : null);
+
+    const wrap = el('div', {}, row);
+    if (isList) {
+      const kids = el('div', { class: 'tree-children' + (isOpen ? '' : ' collapsed') });
+      arr.forEach((it, idx) => {
+        const vid = `${b.id}::${idx}`;
+        const label = b.strings
+          ? (plain(it) || `Пункт ${idx + 1}`)
+          : (plain(it[b.item_title || 'title'] || it.text) || '(без назви)');
+        kids.append(el('div', {
+          class: 'tree-child-row' + (state.view === vid ? ' active' : ''),
+          onclick: () => openView(vid)
+        },
+          el('span', { class: 'tree-label' }, label),
+          hasWarn(b.id, idx) ? el('span', { class: 'tree-warn' }) : null));
+      });
+      wrap.append(kids);
+    }
+    box.append(wrap);
+  }
+}
+
+async function openView(vid) {
+  await destroyActiveEditor();
+  state.view = vid;
+  state.pickingQuoteIdx = null;
+  const [bid] = vid.split('::');
+  if (vid.includes('::') && state.expanded[bid] === false) state.expanded[bid] = true;
+  renderTree();
+  renderMain();
+  renderRight();
+}
+
+function breadcrumbs(bid, label, currentTitle) {
+  return el('nav', { class: 'breadcrumbs' },
+    el('button', { onclick: () => openView(bid) }, label),
+    el('span', { class: 'bc-sep' }, '/'),
+    el('span', { class: 'bc-cur' }, currentTitle));
+}
+
+// ── SORTABLE LIST HELPER ──
+let drag = null;
+function makeSortable(box, i, grip, row, move) {
+  const clear = () => box.querySelectorAll('.drop-above,.drop-below').forEach(x => x.classList.remove('drop-above', 'drop-below'));
+  grip.draggable = true;
+  grip.addEventListener('dragstart', e => { drag = { box, i }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); });
+  grip.addEventListener('dragend', () => { drag = null; clear(); });
+  row.addEventListener('dragover', e => {
+    if (!drag || drag.box !== box) return; e.preventDefault();
+    const r = row.getBoundingClientRect(), up = e.clientY < r.top + r.height / 2;
+    row.classList.toggle('drop-above', up); row.classList.toggle('drop-below', !up);
+  });
+  row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-below'));
+  row.addEventListener('drop', e => {
+    if (!drag || drag.box !== box) return; e.preventDefault();
+    const r = row.getBoundingClientRect(); let to = e.clientY < r.top + r.height / 2 ? i : i + 1;
+    const from = drag.i; if (from < to) to--; drag = null; clear(); move(from, to);
+  });
+}
+
+// ── MAIN WORKSPACE RENDER ──
+const BLOCK_REGEN = { short: 'Перегенерувати блок', jokes: 'Перегенерувати блок', hero: 'Перегенерувати блок', issue: 'Новий підзаголовок' };
+
+function renderMain() {
+  const main = $('#main');
+  const doc = el('div', { class: 'doc-container' });
+  main.replaceChildren(doc);
+  main.scrollTop = 0;
+
+  if (!P) {
+    $('#crumb-cur').textContent = date ? fmtShort(date) : 'Випуск';
+    doc.append(el('div', { class: 'empty-state' },
+      el('p', { style: 'margin-bottom:14px' }, 'Для цієї дати ще немає газети.'),
+      el('div', { style: 'display:flex;gap:8px;justify-content:center' },
+        el('button', { class: 'btn-ghost', onclick: () => runStep('export', date) }, 'Експорт чату'),
+        el('button', { class: 'btn-primary', onclick: () => runStep('generate', date) }, 'Згенерувати моделлю'))));
+    return;
+  }
+
+  const [bid, idxStr] = state.view.split('::');
+  const b = blocks.find(x => x.id === bid) || blocks[0];
+  if (!b) return;
+  $('#crumb-cur').textContent = b.title;
+
+  const isItem = idxStr !== undefined;
+  const idx = isItem ? +idxStr : -1;
+
+  // Special: Word of the day
+  if (b.special === 'word') return renderWordScreen(doc);
+
+  // Raw JSON block
+  if (b.raw) {
+    doc.append(el('div', { class: 'section-head' }, el('h1', {}, b.title)));
+    const ta = el('textarea', { class: 'raw-area', spellcheck: 'false' });
+    ta.value = JSON.stringify(getIn(P, b.path), null, 2) ?? '';
+    ta.addEventListener('input', () => {
+      try { setIn(P, b.path, JSON.parse(ta.value)); ta.classList.remove('bad'); touch(); }
+      catch { ta.classList.add('bad'); }
+    });
+    doc.append(ta);
+    return;
+  }
+
+  const node = b.path ? getIn(P, b.path) : P;
+  if (node === undefined && b.create !== undefined) {
+    doc.append(
+      el('div', { class: 'section-head' }, el('h1', {}, b.title)),
+      el('div', { class: 'empty-state' },
+        el('p', { style: 'margin-bottom:12px' }, 'Цього блока ще немає у випуску.'),
+        el('button', { class: 'btn-primary', onclick: () => { setIn(P, b.path, structuredClone(b.create)); touch(); renderTree(); renderMain(); } }, 'Створити блок')));
+    return;
+  }
+
+  // List Overview Screen (News, Quotes, Short, Jokes, Custom)
+  if ((b.list || b.strings) && !isItem) return renderListScreen(doc, b);
+
+  // Single Item Editors
+  if (isItem && b.id === 'news') return renderNewsItem(doc, b, idx);
+  if (isItem && b.id === 'quotes') return renderQuoteItem(doc, b, idx);
+  if (isItem && b.strings) return renderStringItem(doc, b, idx);
+  if (isItem && b.id === 'custom') return renderCustomItem(doc, b, idx);
+
+  // Standalone Sections
+  if (b.id === 'issue') return renderIssueScreen(doc, b);
+  if (b.id === 'hero') return renderHeroScreen(doc, b);
+  if (b.id === 'dialogue') return renderDialogueScreen(doc, b);
+}
+
+// ── UNIFIED LIST SCREEN ──
+function renderListScreen(doc, b) {
+  const arr = itemsOf(b);
+  const fresh = () => JSON.parse(JSON.stringify(b.new || {}).replaceAll('{n}', Date.now() % 100000));
+  const move = (from, to) => {
+    if (to < 0 || to >= arr.length || to === from) return;
+    arr.splice(to, 0, arr.splice(from, 1)[0]);
+    saveList(b, arr); renderMain();
+  };
+
+  const actions = [];
+  if (b.id === 'quotes') {
+    actions.push(el('button', {
+      class: 'btn-ghost',
+      onclick: () => pickMessages({ multi: true, used: new Set(arr.map(x => x.message_id)) }, ms => {
+        ms.forEach(m => arr.push({ message_id: m.id, sender: m.sender, time: m.time, text: quoteOf(m) }));
+        saveList(b, arr); openView(`${b.id}::${arr.length - 1}`);
+      })
+    }, 'Додати'));
+  } else if (b.id === 'news') {
+    actions.push(el('button', { class: 'btn-ghost subtle', onclick: fragmentUI }, 'З фрагмента чату…'));
+    actions.push(el('button', {
+      class: 'btn-ghost',
+      onclick: () => { arr.push(fresh()); saveList(b, arr); openView(`${b.id}::${arr.length - 1}`); }
+    }, 'Додати'));
+  } else {
+    if (BLOCK_REGEN[b.id]) {
+      actions.push(el('button', { class: 'btn-ghost subtle', onclick: () => blockRegenUI(b) }, 'Перегенерувати…'));
+    }
+    actions.push(el('button', {
+      class: 'btn-ghost',
+      onclick: () => { arr.push(b.strings ? '' : fresh()); saveList(b, arr); openView(`${b.id}::${arr.length - 1}`); }
+    }, 'Додати'));
+  }
+
+  doc.append(el('div', { class: 'section-head' }, el('h1', {}, b.title), el('div', { class: 'head-actions' }, ...actions)));
+  if (!arr.length) { doc.append(el('div', { class: 'empty-state' }, 'Тут поки порожньо.')); return; }
+
+  const stack = el('div', { class: 'list-stack' });
+  arr.forEach((it, i) => {
+    let title = '', sub = '', metaNodes = [];
+    if (b.id === 'news') {
+      title = plain(it.title) || '(без назви)';
+      sub = plain(it.lead) || plain(it.body);
+      if (it.rubric) metaNodes.push(el('span', { class: 'rubric-tag' }, it.rubric));
+      if (hasWarn('news', i)) metaNodes.push(el('span', { class: 'tree-warn' }));
+    } else if (b.id === 'quotes') {
+      title = plain(it.text) || '…';
+      sub = it.sender || '—';
+      if (it.time) metaNodes.push(el('span', {}, it.time));
+    } else if (b.strings) {
+      title = plain(it) || '(порожньо)';
+      metaNodes.push(el('span', {}, `№${i + 1}`));
+    } else {
+      title = plain(it[b.item_title || 'title']) || '(без назви)';
+      sub = plain(it[b.item_sub || 'text']);
+      if (it.type) metaNodes.push(el('span', { class: 'rubric-tag' }, it.type));
+      if (it.meta) metaNodes.push(el('span', {}, it.meta));
+    }
+
+    const grip = el('span', { class: 'grip', title: 'Перетягніть для зміни порядку', onclick: e => e.stopPropagation() }, '⋮⋮');
+    const row = el('div', { class: 'list-row', role: 'button', tabindex: '0', onclick: () => openView(`${b.id}::${i}`) },
+      grip,
+      el('div', { class: 'list-row-main' },
+        el('div', { class: 'list-row-title' }, title),
+        sub ? el('div', { class: 'list-row-sub' }, sub) : null),
+      metaNodes.length ? el('div', { class: 'list-row-meta' }, ...metaNodes) : null);
+    makeSortable(stack, i, grip, row, move);
+    stack.append(row);
+  });
+  doc.append(stack);
+}
+
+// ── NEWS SINGLE ITEM (Editor.js with H1 + Lead + Body inside) ──
+function renderNewsItem(doc, b, i) {
+  const arr = itemsOf(b), it = arr[i];
+  if (!it) return openView(b.id);
+  const path = i === 0 ? b.head : `${b.path}.${i - 1}`;
+
+  const bc = breadcrumbs('news', 'Новини', plain(it.title) || '(без назви)');
+  const rubInp = el('input', {
+    class: 'ed-inline-input', value: it.rubric || '', placeholder: 'Рубрика…', list: 'rubric-list',
+    oninput: e => { it.rubric = e.target.value; saveList(b, arr); }
+  });
+  const more = el('button', {
+    class: 'icon-btn', title: 'Дії зі статтею',
+    onclick: e => popMenu(e.currentTarget, [
+      { label: 'Перегенерувати моделлю…', run: () => regenUI(path, b.fields) },
+      { label: 'Дублювати', run: () => {
+        const c = JSON.parse(JSON.stringify(it));
+        c.id = c.slug = 'article-' + (Date.now() % 100000);
+        if (i === 0) c.rubric = 'Новини';
+        arr.splice(i + 1, 0, c); saveList(b, arr); openView(`news::${i + 1}`); toast('Копію створено');
+      } },
+      '-',
+      { label: 'Видалити', danger: true, run: () => {
+        if (arr.length === 1) return toast('У випуску має лишитися хоча б одна новина');
+        const snap = [...arr]; arr.splice(i, 1); saveList(b, arr); openView('news');
+        toast('Видалено', 'Скасувати', () => { arr.splice(0, arr.length, ...snap); saveList(b, arr); openView(`news::${i}`); });
+      } }
+    ])
+  }, '⋯');
+
+  const edHost = el('div', { class: 'editorjs-host' });
+  const warnBox = el('div', { class: 'ed-warn-stack' });
+  const paintQuoteWarnings = () => {
+    const seen = new Set(), rows = [];
+    for (const mt of String(it.body || '').matchAll(QRE)) {
+      const q = mt[1], st = quoteState(q);
+      if (!st || st.ok || seen.has(q)) continue;
+      seen.add(q);
+      const best = st.best, real = best ? quoteOf(best) : '';
+      rows.push(el('div', { class: 'ed-warn' },
+        el('div', {}, `Цитати «${q.slice(0, 80)}» немає в чаті`,
+          best ? el('small', {}, `Найближче — ${best.sender}, ${best.time}: «${real.slice(0, 110)}»`) : null),
+        best ? el('button', {
+          class: 'btn-ghost', onclick: () => {
+            it.body = it.body.replace(`«${q}»`, `«${real}»`);
+            if (Array.isArray(it.body_blocks)) {
+              it.body_blocks.forEach(bl => { if (bl.data?.text) bl.data.text = bl.data.text.replace(`«${q}»`, `«${real}»`); });
+            }
+            saveList(b, arr); openView(`news::${i}`); toast('Цитату замінено');
+          }
+        }, 'Замінити') : null));
+    }
+    warnBox.replaceChildren(...rows);
+    warnBox.hidden = !rows.length;
+  };
+
+  // Gallery (cover & illustrations)
+  const mediaSec = el('div', { class: 'media-section' },
+    el('label', { class: 'clean-label' }, 'Обкладинка й ілюстрації'),
+    mediaField(it, 'media_ids', () => saveList(b, arr)));
+
+  doc.append(bc,
+    el('div', { class: 'ed-meta-bar' }, el('div', { class: 'ed-meta-fields' }, rubInp), more),
+    edHost, warnBox, mediaSec);
+
+  const initialBlocks = [
+    { type: 'header', data: { text: esc(it.title || ''), level: 1 } },
+    { type: 'lead', data: { text: esc(it.lead || '') } },
+    ...(Array.isArray(it.body_blocks) && it.body_blocks.length ? it.body_blocks : textToBlocks(it.body))
+  ];
+  mountEditorJS(edHost, initialBlocks, blks => {
+    let bodyStart = 0;
+    if (blks[0]?.type === 'header' && blks[0]?.data?.level === 1) {
+      it.title = plain(blks[0].data.text);
+      bodyStart = 1;
+    }
+    if (blks[bodyStart]?.type === 'lead') {
+      it.lead = plain(blks[bodyStart].data.text);
+      bodyStart++;
+    }
+    const rest = blks.slice(bodyStart);
+    it.body_blocks = rest;
+    it.body = blocksToText(rest);
+    const bcCur = doc.querySelector('.bc-cur');
+    if (bcCur) bcCur.textContent = it.title || '(без назви)';
+    saveList(b, arr);
+    paintQuoteWarnings();
+  }, { allowMedia: true, allowLead: true });
+  paintQuoteWarnings();
+}
+
+function mediaField(node, key, onChanged) {
+  const ids = node[key] ||= [], box = el('div', { class: 'chips' });
+  const redo = () => { box.replaceWith(mediaField(node, key, onChanged)); };
+  ids.forEach((id, idx) => box.append(lazyChip(id, 'chip',
+    el('button', { type: 'button', class: 'x', title: 'Прибрати', onclick: () => { ids.splice(idx, 1); onChanged(); redo(); } }, '✕'),
+    idx ? el('button', { type: 'button', class: 'cv', onclick: () => { ids.unshift(ids.splice(idx, 1)[0]); onChanged(); redo(); } }, 'обкладинка')
+        : el('span', { class: 'rb' }, 'обкладинка'))));
+  const add = m => { if (m?.media_id && !ids.includes(m.media_id)) { ids.push(m.media_id); onChanged(); redo(); } };
+  const addm = el('button', {
+    type: 'button', class: 'addm',
+    onclick: () => pickMessages({ media: true }, ([m]) => add(m))
+  }, '+ З чату');
+  addm.addEventListener('dragover', e => { if (e.dataTransfer.types.includes('application/x-msg')) { e.preventDefault(); addm.classList.add('dragover'); } });
+  addm.addEventListener('dragleave', () => addm.classList.remove('dragover'));
+  addm.addEventListener('drop', e => { e.preventDefault(); addm.classList.remove('dragover'); add(MSGMAP.get(+e.dataTransfer.getData('application/x-msg'))); });
+  box.append(addm);
+  box.addMedia = add;
+  return box;
+}
+
+// ── QUOTE SINGLE ITEM (Clean card, pick from chat) ──
+function renderQuoteItem(doc, b, i) {
+  const arr = itemsOf(b), q = arr[i];
+  if (!q) return openView(b.id);
+  const isPicking = state.pickingQuoteIdx === i;
+
+  doc.append(
+    breadcrumbs('quotes', 'Цитати дня', q.sender || `Цитата ${i + 1}`),
+    el('div', { class: 'quote-card-stage' },
+      el('div', { class: 'quote-stage-head' },
+        el('div', { class: 'avatar' }, initials(q.sender)),
+        el('div', {},
+          el('div', { class: 'quote-stage-author' }, q.sender || '—'),
+          el('div', { class: 'quote-stage-time' }, q.time || ''))),
+      el('div', { class: 'quote-stage-text' }, plain(q.text) || '…')),
+    el('div', { class: 'quote-actions' },
+      el('button', { class: 'btn-accent', onclick: () => startPickQuote(i) }, 'Обрати з чату'),
+      el('button', {
+        class: 'btn-ghost',
+        onclick: () => pickMessages({}, ([m]) => {
+          if (!m) return;
+          q.message_id = m.id; q.sender = m.sender; q.time = m.time; q.text = quoteOf(m);
+          saveList(b, arr); renderMain(); toast('Цитату оновлено');
+        })
+      }, 'Пошук по всьому чату'),
+      el('button', {
+        class: 'btn-ghost danger',
+        onclick: () => {
+          const snap = [...arr]; arr.splice(i, 1); saveList(b, arr); openView('quotes');
+          toast('Видалено', 'Скасувати', () => { arr.splice(0, arr.length, ...snap); saveList(b, arr); openView(`quotes::${i}`); });
+        }
+      }, 'Видалити')),
+    isPicking ? el('div', { class: 'pick-banner' },
+      el('span', {}, 'Клікніть повідомлення в панелі «Чат» праворуч, щоб замінити цитату.'),
+      el('button', { class: 'btn-ghost', onclick: () => { state.pickingQuoteIdx = null; renderMain(); renderRight(); } }, 'Скасувати')) : null);
+}
+
+function startPickQuote(i) {
+  state.pickingQuoteIdx = i;
+  state.rtab = 'chat';
+  $('#sidebar-right').classList.remove('collapsed');
+  $('#btn-right').classList.add('active');
+  $$('.rtabs button').forEach(btn => btn.classList.toggle('active', btn.dataset.rtab === 'chat'));
+  renderMain(); renderRight();
+}
+
+// ── SHORT / JOKES SINGLE ITEM (Editor.js) ──
+function renderStringItem(doc, b, i) {
+  const arr = itemsOf(b);
+  if (i < 0 || i >= arr.length) return openView(b.id);
+  const edHost = el('div', { class: 'editorjs-host' });
+  doc.append(
+    breadcrumbs(b.id, b.title, `№${i + 1}`),
+    el('div', { class: 'ed-meta-bar' },
+      el('span', { class: 'clean-label', style: 'margin:0' }, `${b.title} · №${i + 1}`),
+      el('button', {
+        class: 'btn-ghost danger',
+        onclick: () => {
+          const snap = [...arr]; arr.splice(i, 1); saveList(b, arr); openView(b.id);
+          toast('Видалено', 'Скасувати', () => { arr.splice(0, arr.length, ...snap); saveList(b, arr); openView(`${b.id}::${i}`); });
+        }
+      }, 'Видалити')),
+    edHost);
+  mountEditorJS(edHost, textToBlocks(arr[i]), blks => {
+    arr[i] = blocksToText(blks);
+    saveList(b, arr);
+  }, { allowMedia: false });
+}
+
+// ── CUSTOM BLOCK ITEM (Editor.js with H1) ──
+function renderCustomItem(doc, b, i) {
+  const arr = itemsOf(b), it = arr[i];
+  if (!it) return openView(b.id);
+  const sel = el('select', { class: 'ed-inline-select', onchange: e => { it.type = e.target.value; saveList(b, arr); } },
+    el('option', { value: 'announce', selected: it.type === 'announce' }, 'Анонс'),
+    el('option', { value: 'note', selected: it.type === 'note' }, 'Нотатка'));
+  const metaInp = el('input', { class: 'ed-inline-input', value: it.meta || '', placeholder: 'Дата / підпис', oninput: e => { it.meta = e.target.value; saveList(b, arr); } });
+  const edHost = el('div', { class: 'editorjs-host' });
+
+  doc.append(
+    breadcrumbs('custom', b.title, plain(it.title) || '(без назви)'),
+    el('div', { class: 'ed-meta-bar' },
+      el('div', { class: 'ed-meta-fields' }, sel, metaInp),
+      el('button', {
+        class: 'btn-ghost danger',
+        onclick: () => { arr.splice(i, 1); saveList(b, arr); openView('custom'); }
+      }, 'Видалити')),
+    edHost);
+
+  mountEditorJS(edHost, [
+    { type: 'header', data: { text: esc(it.title || ''), level: 1 } },
+    ...(Array.isArray(it.blocks) && it.blocks.length ? it.blocks : textToBlocks(it.text))
+  ], blks => {
+    let start = 0;
+    if (blks[0]?.type === 'header' && blks[0]?.data?.level === 1) { it.title = plain(blks[0].data.text); start = 1; }
+    it.blocks = blks.slice(start);
+    it.text = blocksToText(it.blocks);
+    saveList(b, arr);
+  }, { allowMedia: true });
+}
+
+// ── ISSUE / HERO / DIALOGUE / WORD SCREENS ──
+function renderIssueScreen(doc, b) {
+  doc.append(
+    el('div', { class: 'section-head' }, el('h1', {}, b.title),
+      el('button', { class: 'btn-ghost subtle', onclick: () => blockRegenUI(b) }, 'Новий підзаголовок…')),
+    el('div', { class: 'clean-field' },
+      el('label', { class: 'clean-label' }, 'Назва газети'),
+      el('input', { class: 'clean-input', value: P.newspaper_name || '', oninput: e => { P.newspaper_name = e.target.value; touch(); } })),
+    el('div', { class: 'clean-field' },
+      el('label', { class: 'clean-label' }, 'Підзаголовок випуску'),
+      el('input', { class: 'clean-input', value: P.content?.tagline || '', oninput: e => { P.content.tagline = e.target.value; touch(); } })));
+}
+
+function renderHeroScreen(doc, b) {
+  const h = getIn(P, b.path) || {};
+  const edHost = el('div', { class: 'editorjs-host' });
+  doc.append(
+    el('div', { class: 'section-head' }, el('h1', {}, b.title),
+      el('button', { class: 'btn-ghost subtle', onclick: () => blockRegenUI(b) }, 'Перегенерувати…')),
+    el('div', { class: 'clean-grid-2' },
+      el('div', {}, el('label', { class: 'clean-label' }, 'Хто'),
+        el('input', { class: 'clean-input', list: 'senders', value: h.sender || '', oninput: e => { h.sender = e.target.value; touch(); } })),
+      el('div', {}, el('label', { class: 'clean-label' }, 'Звання'),
+        el('input', { class: 'clean-input', value: h.title || '', oninput: e => { h.title = e.target.value; touch(); } }))),
+    el('label', { class: 'clean-label' }, 'За що'),
+    edHost);
+  mountEditorJS(edHost, textToBlocks(h.reason), blks => { h.reason = blocksToText(blks); touch(); }, { allowMedia: false });
+}
+
+function renderDialogueScreen(doc, b) {
+  const d = getIn(P, b.path);
+  d.messages ||= [];
+  const syncRange = () => { if (d.messages.length) d.time_range = `${d.messages[0].time} – ${d.messages[d.messages.length - 1].time}`; };
+  doc.append(
+    el('div', { class: 'section-head' }, el('h1', {}, b.title),
+      el('button', {
+        class: 'btn-ghost',
+        onclick: () => pickMessages({ multi: true }, ms => {
+          ms.forEach(m => d.messages.push({ sender: m.sender, time: m.time, text: quoteOf(m) }));
+          syncRange(); touch(); renderMain();
+        })
+      }, 'Додати')),
+    el('div', { class: 'clean-grid-2' },
+      el('div', {}, el('label', { class: 'clean-label' }, 'Тема'),
+        el('input', { class: 'clean-input', value: d.topic || '', oninput: e => { d.topic = e.target.value; touch(); } })),
+      el('div', {}, el('label', { class: 'clean-label' }, 'Проміжок часу'),
+        el('input', { class: 'clean-input', value: d.time_range || '', oninput: e => { d.time_range = e.target.value; touch(); } }))),
+    el('label', { class: 'clean-label' }, 'Репліки'),
+    ...(d.messages.length ? d.messages.map((m, i) => el('div', { class: 'dlg-bubble' },
+      el('div', { class: 'dlg-bubble-body' },
+        el('div', { class: 'dlg-bubble-head' }, el('span', { class: 'chat-author' }, m.sender || '—'), el('span', { class: 'chat-time' }, m.time || '')),
+        el('div', {}, plain(m.text))),
+      el('button', { class: 'icon-btn', title: 'Видалити', onclick: () => { d.messages.splice(i, 1); syncRange(); touch(); renderMain(); } }, '✕')))
+      : [el('div', { class: 'empty-state' }, 'Реплік ще немає. Натисніть «Додати».')]));
+}
+
+function renderWordScreen(doc) {
+  const w = P.word ||= { word: '', len: 0, hint: '', why: '', dictionary: [] };
+  w.dictionary ||= [];
+  const tiles = el('div', { class: 'word-tiles' });
+  const paintTiles = () => {
+    const chars = [...String(w.word || '').trim()];
+    tiles.replaceChildren(...(chars.length ? chars.map(c => el('div', { class: 'word-tile' }, c)) : [el('span', { style: 'color:var(--text-3)' }, 'Введіть слово')]));
+  };
+  const wordInp = el('input', {
+    class: 'clean-input', style: 'max-width:260px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase',
+    value: w.word || '', placeholder: 'Загадане слово…',
+    oninput: e => { w.word = e.target.value.trim().toLowerCase(); w.len = [...w.word].length; paintTiles(); touch(); }
+  });
+  paintTiles();
+
+  const chipsBox = el('div', { class: 'dict-chips' });
+  const paintDict = () => {
+    chipsBox.replaceChildren(
+      ...w.dictionary.map((dw, idx) => el('span', { class: 'dict-chip' }, dw,
+        el('button', { onclick: () => { w.dictionary.splice(idx, 1); touch(); paintDict(); } }, '✕'))),
+      el('input', {
+        class: 'ed-inline-input', style: 'width:130px;height:28px', placeholder: '+ додати слово',
+        onkeydown: e => {
+          if (e.key === 'Enter' && e.target.value.trim()) {
+            w.dictionary.push(e.target.value.trim().toLowerCase());
+            e.target.value = ''; touch(); paintDict();
+          }
+        }
+      }));
+  };
+  paintDict();
+
+  doc.append(
+    el('div', { class: 'section-head' }, el('h1', {}, 'Слово дня')),
+    el('div', { class: 'word-hero' }, tiles, wordInp),
+    el('div', { class: 'clean-field' },
+      el('label', { class: 'clean-label' }, 'Підказка'),
+      el('input', { class: 'clean-input', value: w.hint || '', placeholder: 'Необов\'язкова підказка…', oninput: e => { w.hint = e.target.value; touch(); } })),
+    el('div', { class: 'clean-field' },
+      el('label', { class: 'clean-label' }, 'Пояснення вибору'),
+      el('textarea', { class: 'clean-area', oninput: e => { w.why = e.target.value; touch(); } }, w.why || '')),
+    el('div', { class: 'clean-field' },
+      el('label', { class: 'clean-label' }, `Словник випуску (${w.dictionary.length})`),
+      chipsBox));
+}
+
+// ── RIGHT PANEL (Stable: Чат / Перевірка / Версії) ──
+function hl(text, q) {
+  if (!q) return text;
+  return text.split(new RegExp('(' + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i')).map((p, i) => i % 2 ? el('mark', {}, p) : p);
+}
+
+function renderRight() {
+  const host = $('#rside-content'); if (!host) return;
+  $('#cnt-chat').textContent = MSG.length || '';
+  const bad = CHECK.filter(x => x.level !== 'info').length;
+  const cc = $('#cnt-check');
+  cc.textContent = bad || '';
+  cc.className = 'cnt' + (bad ? ' warn' : '');
+
+  if (state.rtab === 'chat') {
+    const qInp = el('input', {
+      class: 'search-input', placeholder: 'Пошук у чаті…', value: CS.q,
+      oninput: e => { CS.q = e.target.value.trim().toLowerCase(); drawChatList(); }
+    });
+    const fpill = (label, key) => el('button', {
+      class: 'fpill' + (CS[key] ? ' on' : ''),
+      onclick: e => { CS[key] = !CS[key]; e.currentTarget.classList.toggle('on', CS[key]); drawChatList(); }
+    }, label);
+    const list = el('div', { class: 'rbody', id: 'chat-list' });
+    const foot = el('div', { class: 'sfoot', id: 'chat-foot' });
+    host.replaceChildren(el('div', { class: 'sfilters' }, qInp, el('div', { class: 'row' }, fpill('Медіа', 'media'), fpill('Без відповідей', 'noreply'))), list, foot);
+    drawChatList();
+  } else if (state.rtab === 'check') {
+    const list = el('div', { class: 'rbody' },
+      ...(CHECK.length ? CHECK.map(x => el('button', { class: 'iss-row', onclick: () => goToIssue(x) },
+        el('span', { class: 'iss-dot ' + x.level }),
+        el('div', {}, x.text, el('small', {}, blocks.find(b => b.id === x.block)?.title || ''))))
+        : [el('div', { class: 'empty-state' }, 'Зауважень немає.')]));
+    const foot = el('div', { class: 'sfoot' },
+      el('span', { class: 'ro' }, 'Оновлюється автоматично'),
+      el('button', { class: 'btn-ghost', onclick: refreshCheck }, 'Перевірити'));
+    host.replaceChildren(list, foot);
+  } else {
+    const list = el('div', { class: 'rbody' }, el('div', { class: 'empty-state' }, 'Завантаження…'));
+    host.replaceChildren(list);
+    if (date && api()) {
+      api().backups(date).then(vers => {
+        list.replaceChildren(...(vers.length ? vers.map(v => el('div', { class: 'ver-row' },
+          el('div', {}, el('b', {}, v.time), el('small', {}, `${v.title} · ${v.articles} ст.`)),
+          el('button', {
+            class: 'btn-ghost', onclick: async () => {
+              if (!confirm(`Повернути випуск до версії від ${v.time}?`)) return;
+              if (dirty && !(await save())) return;
+              const r = await api().restore(date, v.name);
+              if (r.error) return toast(r.error);
+              await load(date, true); toast('Версію відновлено');
+            }
+          }, 'Відновити')))
+          : [el('div', { class: 'empty-state' }, 'Збережених версій ще немає.')]));
+      });
+    }
+  }
+}
+
+function drawChatList() {
+  const list = $('#chat-list'); if (!list) return;
+  const rows = MSG.filter(m =>
+    (!CS.media || (m.media_id && !m.fwd)) &&
+    (!CS.noreply || (m.media_id && !m.fwd && !m.replies)) &&
+    (!CS.q || m.text.toLowerCase().includes(CS.q) || m.sender.toLowerCase().includes(CS.q)));
+  const view = rows.slice(0, CS.limit);
+  const pickMode = state.pickingQuoteIdx !== null;
+
+  list.replaceChildren(
+    ...view.map(m => {
+      const r = m.reply && MSGMAP.get(m.reply);
+      const node = el('div', {
+        class: 'chat-msg' + (m.fwd ? ' fwd' : '') + (CS.sel.has(m.id) ? ' sel' : '') + (pickMode ? ' pickable' : ''),
+        draggable: 'true',
+        onclick: () => {
+          if (pickMode) {
+            const b = blocks.find(x => x.id === 'quotes'), arr = itemsOf(b), q = arr[state.pickingQuoteIdx];
+            if (q) {
+              q.message_id = m.id; q.sender = m.sender; q.time = m.time; q.text = quoteOf(m);
+              state.pickingQuoteIdx = null;
+              saveList(b, arr); renderMain(); renderRight(); toast('Цитату замінено');
+            }
+            return;
+          }
+          CS.sel.has(m.id) ? CS.sel.delete(m.id) : CS.sel.set(m.id, m);
+          node.classList.toggle('sel', CS.sel.has(m.id));
+          drawChatFoot();
+        }
+      },
+        r ? el('div', { class: 'chat-rep' }, `↪ ${r.sender}: ${plain(r.text)}`) : null,
+        el('div', { class: 'chat-msg-head' }, el('span', { class: 'chat-author' }, m.fwd ? `↪ ${m.fwd}` : m.sender), el('span', { class: 'chat-time' }, m.time)),
+        m.media_id ? lazyChip(m.media_id, 'mthumb') : null,
+        m.desc ? el('span', { class: 'chat-desc' }, 'ШІ: ' + m.desc) : null,
+        quoteOf(m) ? el('div', { style: 'white-space:pre-wrap' }, hl(quoteOf(m), CS.q)) : null);
+      node.addEventListener('dragstart', e => {
+        e.dataTransfer.setData('application/x-msg', String(m.id));
+        const t = quoteOf(m); if (t) e.dataTransfer.setData('text/plain', `«${t}»`);
+      });
+      return node;
+    }),
+    rows.length > view.length ? el('button', { class: 'btn-ghost', style: 'align-self:center;margin:8px 0', onclick: () => { CS.limit += 300; drawChatList(); } }, `Показати ще (${rows.length - view.length})`) : null,
+    !rows.length ? el('div', { class: 'empty-state' }, 'Нічого не знайдено.') : null);
+  drawChatFoot();
+}
+
+function drawChatFoot() {
+  const foot = $('#chat-foot'); if (!foot) return;
+  const ms = [...CS.sel.values()].sort((a, b) => a.id - b.id);
+  const withText = ms.filter(m => quoteOf(m));
+  const withMedia = ms.filter(m => m.media_id && !m.fwd);
+  const canInsert = !!activeEditor?.instance;
+  foot.replaceChildren(
+    el('span', { class: 'ro' }, ms.length ? `Вибрано: ${ms.length}` : 'Клікніть повідомлення'),
+    ms.length ? el('button', { class: 'btn-ghost subtle', onclick: () => { CS.sel.clear(); drawChatList(); } }, 'Скинути') : null,
+    withText.length && canInsert ? el('button', {
+      class: 'btn-ghost', onclick: () => {
+        const txt = withText.map(m => `«${quoteOf(m)}»`).join(' ');
+        activeEditor.instance.blocks.insert('paragraph', { text: esc(txt) });
+        CS.sel.clear(); drawChatList(); toast('Цитату вставлено');
+      }
+    }, 'Вставити цитату') : null,
+    withMedia.length && activeEditor?.allowMedia ? el('button', {
+      class: 'btn-ghost', onclick: () => {
+        withMedia.forEach(m => activeEditor.instance.blocks.insert('chatMedia', { media_id: m.media_id, caption: '' }));
+        CS.sel.clear(); drawChatList(); toast('Медіа вставлено в текст');
+      }
+    }, 'Медіа в текст') : null,
+    ms.length > 1 ? el('button', { class: 'btn-primary', onclick: () => articleFromIds(ms.map(m => m.id)) }, 'Стаття з фрагмента') : null);
+}
+
+// ── CHECK & NAVIGATION ──
+async function refreshCheck() {
+  if (!P?.content || !api()) { CHECK = []; return; }
+  CHECK = await api().check(date, P);
+  renderTree();
+  renderRight();
+}
+function goToIssue(x) {
+  if (!x.block || !blocks.some(b => b.id === x.block)) return;
+  const b = blocks.find(z => z.id === x.block);
+  openView((b?.list || b?.strings) && x.item != null ? `${x.block}::${x.item}` : x.block);
+}
+
+// ── MODALS (Pick messages, Regen, New Issue, Fragment) ──
+function pickMessages(opt, done) {
+  const d = $('#dlg'); d.className = 'sheet';
+  const st = { q: '', who: '', media: !!opt.media, limit: 250 };
+  const chosen = new Map();
+  const counts = new Map(); MSG.forEach(m => counts.set(m.sender, (counts.get(m.sender) || 0) + 1));
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 7);
+  const q = el('input', { class: 'search-input', placeholder: 'Пошук за словом або автором…', oninput: e => { st.q = e.target.value.trim().toLowerCase(); draw(); } });
+  const chips = el('div', { class: 'chips2' }), list = el('div', { class: 'msgs' }), tray = el('div', { class: 'tray' }), cnt = el('span', { class: 'ro' });
+  const goBtn = el('button', { class: 'btn-primary', disabled: true, onclick: () => { d.close(); done([...chosen.values()]); } }, opt.goLabel || 'Додати');
+  const rows = () => MSG.filter(m => (!st.media || (m.media_id && !m.fwd)) && (!st.who || m.sender === st.who) && (!st.q || m.text.toLowerCase().includes(st.q) || m.sender.toLowerCase().includes(st.q)));
+  const upTray = () => {
+    tray.replaceChildren(...[...chosen.values()].map(m => el('span', { class: 'fchip' }, `${m.time} ${m.sender}`,
+      el('button', { onclick: () => { chosen.delete(m.id); upTray(); draw(); } }, '✕'))));
+    goBtn.disabled = !chosen.size;
+  };
+  function draw() {
+    const rs = rows(), view = rs.slice(0, st.limit);
+    cnt.textContent = `${rs.length} повідомлень`;
+    chips.replaceChildren(
+      el('button', { class: 'fpill' + (st.who ? '' : ' on'), onclick: () => { st.who = ''; draw(); } }, 'Усі'),
+      ...top.map(([n]) => el('button', { class: 'fpill' + (st.who === n ? ' on' : ''), onclick: () => { st.who = st.who === n ? '' : n; draw(); } }, n)));
+    list.replaceChildren(...view.map(m => el('div', {
+      class: 'chat-msg' + (chosen.has(m.id) ? ' sel' : ''),
+      onclick: () => {
+        if (!opt.multi) { d.close(); return done([m]); }
+        chosen.has(m.id) ? chosen.delete(m.id) : chosen.set(m.id, m);
+        upTray(); draw();
+      }
+    },
+      el('div', { class: 'chat-msg-head' }, el('span', { class: 'chat-author' }, m.sender), el('span', { class: 'chat-time' }, m.time)),
+      m.media_id ? lazyChip(m.media_id, 'mthumb') : null,
+      el('div', {}, hl(quoteOf(m), st.q)))));
+  }
+  d.replaceChildren(
+    el('div', { class: 'sh' },
+      el('div', { class: 'sh-top' }, el('h3', {}, opt.title || (opt.media ? 'Оберіть медіа' : 'Оберіть повідомлення')), cnt, el('button', { class: 'icon-btn', onclick: () => d.close() }, '✕')),
+      q, chips),
+    list,
+    el('div', { class: 'ft' }, opt.multi ? tray : el('span', { class: 'ro', style: 'flex:1' }, 'Клікніть на повідомлення'),
+      el('button', { class: 'btn-ghost', onclick: () => d.close() }, 'Закрити'), ...(opt.multi ? [goBtn] : [])));
+  d.showModal(); draw(); q.focus();
+}
+
+function fragmentUI() {
+  pickMessages({ multi: true, title: 'Оберіть перше й останнє повідомлення фрагмента', goLabel: 'Далі' }, ms => articleFromIds(ms.map(m => m.id)));
+}
+
+function articleFromIds(raw) {
+  const ids = [...raw].sort((a, b) => a - b);
+  const d = $('#dlg'); d.className = '';
+  const hint = el('input', { type: 'text', placeholder: 'Побажання (необов\'язково)…' });
+  const goBtn = el('button', { class: 'btn-primary', onclick: run }, 'Написати статтю');
+  d.replaceChildren(el('h3', {}, 'Стаття з фрагмента чату'), hint,
+    el('div', { class: 'dlg-btns' }, el('button', { class: 'btn-ghost', onclick: () => d.close() }, 'Скасувати'), goBtn));
+  d.showModal(); hint.focus();
+  async function run() {
+    if (dirty && !(await save())) return;
+    goBtn.disabled = true; goBtn.textContent = 'Модель пише…';
+    const r = await api().article_from(date, ids, hint.value, P);
+    if (r.error) { goBtn.disabled = false; goBtn.textContent = 'Спробувати ще'; return toast(r.error); }
+    P.content.articles ||= []; P.content.articles.push(r.article);
+    d.close(); touch(); CS.sel.clear();
+    const b = blocks.find(x => x.id === 'news');
+    openView(`news::${itemsOf(b).length - 1}`);
+    toast('Статтю додано');
+  }
+}
+
+async function regenUI(path, fields) {
+  if (!(await save())) return;
+  const d = $('#dlg'); d.className = '';
+  const hint = el('input', { type: 'text', placeholder: 'Побажання (необов\'язково): «коротше», «більше цитат»…' });
+  const goBtn = el('button', { class: 'btn-primary', onclick: run }, 'Згенерувати');
+  d.replaceChildren(el('h3', {}, 'Перегенерувати новину'), hint,
+    el('div', { class: 'dlg-btns' }, el('button', { class: 'btn-ghost', onclick: () => d.close() }, 'Скасувати'), goBtn));
+  d.showModal(); hint.focus();
+  async function run() {
+    goBtn.disabled = true; goBtn.textContent = 'Модель пише…';
+    const r = await api().regen(date, path, hint.value);
+    if (r.error) { goBtn.disabled = false; goBtn.textContent = 'Спробувати ще'; return toast(r.error); }
+    const labels = Object.fromEntries((fields || []).map(f => [f.key, f.label]));
+    const keys = Object.keys(r.new).filter(k => JSON.stringify(r.new[k]) !== JSON.stringify(r.old[k]) && k !== 'cover_media_id');
+    const rowsEl = keys.map(k => el('div', { class: 'diff' },
+      el('input', { type: 'checkbox', checked: true, 'data-k': k }),
+      el('div', {}, el('b', {}, (labels[k] || k) + ' — було'), String(r.old[k] ?? '')),
+      el('div', { class: 'new' }, el('b', {}, 'стало'), String(r.new[k] ?? ''))));
+    d.replaceChildren(el('h3', {}, 'Що прийняти?'), ...(rowsEl.length ? rowsEl : [el('p', {}, 'Без змін.')]),
+      el('div', { class: 'dlg-btns' }, el('button', { class: 'btn-ghost', onclick: () => d.close() }, 'Відхилити'),
+        el('button', {
+          class: 'btn-primary', onclick: () => {
+            const node = getIn(P, path);
+            d.querySelectorAll('input[data-k]:checked').forEach(c => {
+              node[c.dataset.k] = r.new[c.dataset.k];
+              if (c.dataset.k === 'body') delete node.body_blocks;
+            });
+            touch(); d.close(); openView(state.view);
+          }
+        }, 'Застосувати')));
+  }
+}
+
+async function blockRegenUI(b) {
+  if (!(await save())) return;
+  const d = $('#dlg'); d.className = '';
+  const hint = el('input', { type: 'text', placeholder: 'Побажання (необов\'язково)…' });
+  const goBtn = el('button', { class: 'btn-primary', onclick: run }, 'Згенерувати');
+  d.replaceChildren(el('h3', {}, `${b.title}: перегенерувати`), hint,
+    el('div', { class: 'dlg-btns' }, el('button', { class: 'btn-ghost', onclick: () => d.close() }, 'Скасувати'), goBtn));
+  d.showModal(); hint.focus();
+  async function run() {
+    goBtn.disabled = true; goBtn.textContent = 'Модель пише…';
+    const r = await api().regen_block(date, b.id, hint.value, P);
+    if (r.error) { goBtn.disabled = false; goBtn.textContent = 'Спробувати ще'; return toast(r.error); }
+    const fmt = v => Array.isArray(v) ? el('ol', {}, v.map(x => el('li', {}, plain(x)))) : el('p', {}, typeof v === 'object' ? JSON.stringify(v) : plain(v));
+    const apply = v => { setIn(P, r.path, v); touch(); d.close(); renderTree(); renderMain(); toast('Оновлено'); };
+    d.replaceChildren(el('h3', {}, 'Що прийняти?'),
+      el('div', { class: 'cmp' }, el('div', { class: 'col' }, el('b', {}, 'Було'), fmt(r.old)), el('div', { class: 'col new' }, el('b', {}, 'Стало'), fmt(r.new))),
+      el('div', { class: 'dlg-btns' }, el('button', { class: 'btn-ghost', onclick: () => d.close() }, 'Відхилити'),
+        Array.isArray(r.new) ? el('button', { class: 'btn-ghost', onclick: () => apply([...(Array.isArray(r.old) ? r.old : []), ...r.new]) }, 'Додати') : null,
+        el('button', { class: 'btn-primary', onclick: () => apply(r.new) }, 'Замінити')));
+  }
+}
+
+function openNewIssueModal() {
+  const d = $('#dlg'); d.className = '';
+  const inp = el('input', { type: 'date', value: localISO() });
+  const make = gen => async () => {
+    const dt = inp.value; if (!dt) return;
+    if (dirty && !(await save())) return;
+    d.close();
+    const have = (await api().dates()).find(x => x.date === dt);
+    const proceed = async () => {
+      if (gen) return runStep('generate', dt);
+      const r = await api().new_issue(dt);
+      if (r.error) return toast(r.error);
+      await refreshDates(); await openIssue(dt);
+    };
+    if (have?.paper && !gen) return openIssue(dt);
+    if (have?.chat) return proceed();
+    chain = proceed; runStep('export', dt);
+  };
+  d.replaceChildren(el('h3', {}, 'Новий випуск'), el('label', { class: 'clean-label' }, 'Дата випуску'), inp,
+    el('div', { class: 'dlg-btns' }, el('button', { class: 'btn-ghost', onclick: () => d.close() }, 'Скасувати'),
+      el('button', { class: 'btn-ghost', onclick: make(false) }, 'Порожній'),
+      el('button', { class: 'btn-primary', onclick: make(true) }, 'Згенерувати моделлю')));
+  d.showModal();
+}
+
+// ── PIPELINE STEPS & BROWSER OPEN ──
+const logEl = $('#log');
+const setRun = (step, on) => $$('[data-step]').forEach(b => { b.disabled = on; b.classList.toggle('run', on && b.dataset.step === step); });
+window.EDITOR = {
+  log(line) { logEl.append(line + '\n'); logEl.scrollTop = logEl.scrollHeight; $('#lg').classList.add('open'); },
+  async done(step, rc) {
+    setRun(step, false);
+    this.log(rc === 0 ? `— ${step}: готово —` : `— ${step}: помилка (${rc}) —`);
+    toast(rc === 0 ? `✓ ${step}: готово` : `⚠ ${step}: помилка`);
+    const run = running, next = chain; chain = null;
+    if (rc !== 0 || !run) return;
+    if (next) return next();
+    await refreshDates();
+    if (step === 'generate') await openIssue(run.date);
+  }
+};
+
+async function runStep(step, d) {
+  if (dirty && !(await save())) return;
+  setRun(step, true); logEl.textContent = ''; EDITOR.log(`— ${step} ${d} —`);
+  running = { step, date: d };
+  const r = await api().run(step, d, $('#quick').checked, $('#tpl')?.value || '');
+  if (r?.error) { EDITOR.log(r.error); setRun(step, false); }
+}
+
+$('#open-browser-btn').onclick = async () => {
+  if (!date || !api()) return;
+  const html = await api().preview(date);
+  if (!html) return toast('Спочатку натисніть «Зібрати»');
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  window.open(URL.createObjectURL(blob), '_blank');
+};
+
+// ── DATA LOADING & BOOT ──
+async function refreshDates() {
+  DS = await api().dates();
+  if (DS.length) {
+    const latest = [...DS].sort((a, b) => b.date.localeCompare(a.date))[0].date;
+    const dt = new Date(latest + 'T12:00');
+    state.calYear = dt.getFullYear();
+    state.calMonth = dt.getMonth();
+  }
+  if (state.screen === 'launcher') renderLauncher();
+  return DS;
+}
+
+async function refreshTemplates() {
+  const sel = $('#tpl'), list = await api().templates(), curVal = sel.value;
+  sel.replaceChildren(...list.map(t => el('option', { value: t.id }, 'Шаблон: ' + t.name)));
+  if (list.some(t => t.id === curVal)) sel.value = curVal;
+}
+
+async function load(d, keepView = false) {
+  clearTimeout(saveTimer);
+  await destroyActiveEditor();
+  date = d;
+  $('#cur-issue-date').textContent = fmtShort(d);
+  $('#cur-issue-sub').textContent = d;
+  P = await api().load(d);
+  MSG = await api().messages(d);
+  MSGMAP = new Map(MSG.map(m => [m.id, m]));
+  indexChat();
+  CS.sel.clear(); CS.limit = 300; CHECK = []; state.pickingQuoteIdx = null;
+  SENDERS = [...new Set(MSG.map(m => m.sender))].sort();
+  $('#senders').replaceChildren(...SENDERS.map(s => el('option', { value: s })));
+  dirty = false; setStatus('');
+  if (!P) {
+    blocks = []; renderTree(); renderMain(); renderRight();
+    return;
+  }
+  buildBlocks();
+  if (!keepView) state.view = blocks.some(b => b.id === 'news') ? 'news' : blocks[0]?.id;
+  renderTree();
+  renderMain();
+  renderRight();
+  refreshCheck();
+}
+
+// ── STATIC EVENTS ──
+$('#btn-left').onclick = e => { $('#sidebar-left').classList.toggle('collapsed'); e.currentTarget.classList.toggle('active'); };
+$('#btn-right').onclick = e => { $('#sidebar-right').classList.toggle('collapsed'); e.currentTarget.classList.toggle('active'); };
+$('#btn-back-launcher').onclick = async () => { if (dirty && !(await save())) return; showLauncher(); };
+$('#launcher-new-btn').onclick = openNewIssueModal;
+$('#newbtn').onclick = () => { closeMenu(); openNewIssueModal(); };
+
+$$('#launcher-seg button').forEach(b => b.onclick = () => {
+  state.issueMode = b.dataset.imode;
+  $$('#launcher-seg button').forEach(x => x.classList.toggle('active', x === b));
+  renderLauncher();
+});
+
+$$('.rtabs button').forEach(b => b.onclick = () => {
+  state.rtab = b.dataset.rtab;
+  $$('.rtabs button').forEach(x => x.classList.toggle('active', x === b));
+  renderRight();
+});
+
+$('#morebtn').onclick = e => {
+  e.stopPropagation();
+  const m = $('#moremenu'), show = m.hidden;
+  closeMenu();
+  if (show) {
+    const r = e.currentTarget.getBoundingClientRect();
+    m.style.top = (r.bottom + 6) + 'px';
+    m.style.left = Math.max(8, r.right - 230) + 'px';
+    m.hidden = false;
+  }
+};
+$('#moremenu').addEventListener('mousedown', e => e.stopPropagation());
+$$('[data-step]').forEach(b => b.addEventListener('click', () => {
+  closeMenu();
+  const step = b.dataset.step; if (!date) return;
+  if (step === 'generate' && !confirm('Генерація перезапише весь випуск. Поточну версію збережемо у бекапах. Продовжити?')) return;
+  runStep(step, date);
+}));
+
+const toggleLog = force => { const o = $('#lg').classList.toggle('open', force); $('#lgbtn').textContent = (o ? '▾' : '▸') + ' Журнал кроків'; };
+$('#lgbtn').onclick = () => toggleLog();
+$('#logbtn2').onclick = () => { closeMenu(); toggleLog(true); };
+
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
+  if (e.key === 'Escape') closeMenu();
+});
+
+window.addEventListener('pywebviewready', async () => {
+  S = await api().schema();
+  await refreshTemplates();
+  $('#tpl').addEventListener('pointerdown', refreshTemplates);
+  await refreshDates();
+  showLauncher();
+});
+</script>
+</body>
+</html>

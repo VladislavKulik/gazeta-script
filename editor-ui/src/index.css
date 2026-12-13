@@ -1,0 +1,247 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/inter";
+@import "@blocknote/shadcn/style.css";
+
+/* BlockNote (shadcn-версия) использует утилиты Tailwind из своего пакета */
+@source "../node_modules/@blocknote/shadcn";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ── Дизайн-система редактора (из src/editor/editor.css) ──
+   Фон #191917 · поверхность #20201e · ховер #2a2a27 · граница #31312d
+   Текст #ecece8 / #a8a8a0 / #939389 · акцент #d97757 только главная кнопка и фокус
+   Статусы: warn #e5a04b, danger #e06c65, ok #5bb98c — только смысловые точки и ошибки */
+:root {
+  --bg: #191917;
+  --surface: #20201e;
+  --surface-hover: #2a2a27;
+  --line: #31312d;
+  --text: #ecece8;
+  --text-2: #a8a8a0;
+  --text-3: #939389;
+  --accent-c: #d97757;
+  --warn: #e5a04b;
+  --danger: #e06c65;
+  --ok: #5bb98c;
+
+  /* shadcn-переменные → палитра редактора (тема одна — тёмная) */
+  --radius: 10px;
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary: var(--accent-c);
+  --primary-foreground: #1a1a18;
+  --secondary: var(--surface-hover);
+  --secondary-foreground: var(--text);
+  --muted: var(--surface);
+  --muted-foreground: var(--text-2);
+  --accent: var(--surface-hover);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--text);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--accent-c);
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Размеры шрифта — только 12 / 13.5 / 15 / 22 */
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13.5px;
+  --text-sm--line-height: 20px;
+  --text-base: 15px;
+  --text-base--line-height: 24px;
+  --text-xl: 22px;
+  --text-xl--line-height: 30px;
+
+  /* Скругления — 6 (контролы, строки, метки) и 10 (карточки, меню, диалоги) */
+  --radius-sm: 6px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-xl: 10px;
+
+  /* Высоты: контрол 30, метка/фильтр 24, строка списка 40 */
+  --spacing-ctl: 30px;
+  --spacing-tag: 24px;
+  --spacing-row: 40px;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-hover: var(--surface-hover);
+  --color-line: var(--line);
+  --color-fg: var(--text);
+  --color-fg-2: var(--text-2);
+  --color-fg-3: var(--text-3);
+  --color-brand: var(--accent-c);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-bg text-fg font-sans text-sm antialiased;
+    margin: 0;
+    overflow: hidden;
+  }
+  ::selection {
+    background: rgba(217, 119, 87, 0.3);
+  }
+  /* тонкие тёмные скроллбары, как в старом редакторе */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  .bn-shadcn * {
+    @apply border-border outline-ring/50;
+  }
+}
+
+/* ── BlockNote: редактор сливается со страницей ── */
+.bn-container[data-color-scheme="dark"],
+.bn-shadcn.dark {
+  --bn-colors-editor-background: var(--bg);
+  --bn-colors-editor-text: var(--text);
+  --bn-colors-menu-background: var(--surface);
+  --bn-colors-menu-text: var(--text);
+  --bn-colors-tooltip-background: var(--surface);
+  --bn-colors-tooltip-text: var(--text);
+  --bn-colors-hovered-background: var(--surface-hover);
+  --bn-colors-hovered-text: var(--text);
+  --bn-colors-selected-background: var(--surface-hover);
+  --bn-colors-selected-text: var(--text);
+  --bn-colors-disabled-background: var(--surface);
+  --bn-colors-disabled-text: var(--text-3);
+  --bn-colors-shadow: rgba(0, 0, 0, 0.4);
+  --bn-colors-border: var(--line);
+  --bn-colors-side-menu: var(--text-3);
+  --bn-font-family: var(--font-sans);
+  --bn-border-radius: 6px;
+}
+.bn-editor {
+  background: transparent;
+  padding-inline: 48px;
+}
+/* шкала шрифтов 12 / 13.5 / 15 / 22: текст документа 15, H1 — 22, H2/H3 — 15 жирным */
+.bn-editor .bn-inline-content {
+  font-size: 15px;
+  line-height: 24px;
+}
+.bn-editor h2.bn-inline-content,
+.bn-editor h3.bn-inline-content {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+}
+.bn-editor h1.bn-inline-content {
+  font-size: 22px;
+  line-height: 30px;
+  font-weight: 600;
+}
+/* таблицы и цитаты в тонах палитры */
+.bn-editor table,
+.bn-editor th,
+.bn-editor td {
+  border-color: var(--line) !important;
+}
+.bn-editor th {
+  background: var(--surface);
+}
+.bn-editor [data-content-type="quote"] blockquote,
+.bn-editor [data-content-type="quote"] .bn-inline-content {
+  color: var(--text-2);
+}
+.bn-editor [data-content-type="quote"] {
+  border-color: var(--line);
+}
+
+/* выпадающие списки BlockNote (тип блока, подменю) — без обрезки «Маркований список» */
+.bn-shadcn [role="menu"] {
+  min-width: 200px;
+}
+.block-menu .block-menu-item {
+  font-size: 13.5px;
+}
+
+/* ── шрифт BlockNote: в нашем бандле семейство называется «Inter Variable»; без этого Windows брала Segoe UI ── */
+.bn-container .bn-default-styles,
+.bn-container .bn-editor {
+  font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+.bn-container[data-color-scheme="dark"],
+.bn-shadcn.dark {
+  --bn-font-family: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+/* размер блока заголовка (--level) задаёт и размер плейсхолдера (::after) — иначе пустой H1 показывал «Заголовок» 48 px */
+.bn-editor [data-content-type="heading"] {
+  --level: 15px;
+  padding-top: 12px;
+}
+.bn-editor [data-content-type="heading"]:has(> h1) {
+  --level: 22px;
+  line-height: 30px;
+}
+.bn-editor .bn-block-outer:first-child > .bn-block > .bn-block-content[data-content-type="heading"] {
+  padding-top: 0;
+}
+.bn-editor [data-prev-level] {
+  --prev-level: 15px;
+}
+/* плейсхолдеры — прямые и приглушённые, без курсива */
+.bn-editor .bn-block-content:has(.ProseMirror-trailingBreak:only-child)::after {
+  font-style: normal;
+  color: var(--text-3);
+}
+/* выделенный блок медиа — рамка вместо голубой заливки BlockNote, панель медиа видна */
+.bn-editor .ProseMirror-selectednode > .bn-block-content > *::after,
+.bn-editor .bn-block-content.ProseMirror-selectednode > *::after {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--accent-c);
+  border-radius: 10px;
+}
+.bn-editor .ProseMirror-selectednode .cm-toolbar {
+  opacity: 1;
+}
+/* меню типа блока: подписи разделов */
+.type-menu [role="group"] > div:first-child,
+.type-menu .bn-menu-label,
+.type-menu [data-slot="dropdown-menu-label"] {
+  font-size: 12px;
+  color: var(--text-3);
+  font-weight: 400;
+}

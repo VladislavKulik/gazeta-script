@@ -199,6 +199,41 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
 {%- endfor -%}
 {%- endmacro -%}
 
+{#- документ з нового редактора (it.doc з doc_blocks.py): абзаци, підзаголовки, списки, цитати, таблиці, роздільники,
+відео за посиланням і медіа з чату прямо в тексті. Медіа — як в art_media: обкладинка за посиланням data-ref -#}
+{%- macro doc_list(tag, items) -%}
+<{{ tag }}>{% for li in items %}<li>{{ li.html }}{% if li.children %}{{ doc_list(tag, li.children) }}{% endif %}</li>{% endfor %}</{{ tag }}>
+{%- endmacro -%}
+{%- macro doc_flow(it, cover_ids) -%}
+{%- for b in it.doc -%}
+{%- if b.type == 'p' %}<p>{{ b.html }}</p>
+{%- elif b.type == 'h' %}<h{{ b.level }} class="article__h">{{ b.html }}</h{{ b.level }}>
+{%- elif b.type in ['ul', 'ol'] %}{{ doc_list(b.type, b['items']) }}
+{%- elif b.type == 'quote' %}<blockquote class="article__quote"><p>{{ b.html }}</p></blockquote>
+{%- elif b.type == 'hr' %}<hr class="article__hr">
+{%- elif b.type == 'table' %}<div class="article__table"><table>
+  {%- for row in b.rows %}{% set hd = loop.index0 < b.head %}<tr>{% for c in row %}<{{ 'th' if hd else 'td' }}>{{ c }}</{{ 'th' if hd else 'td' }}>{% endfor %}</tr>{% endfor -%}
+  </table></div>
+{%- elif b.type == 'embed' %}<figure class="article__embed">
+  {%- if b.src %}<div class="article__embed-frame"><iframe src="{{ b.src }}" title="{{ b.caption or it.title }}" loading="lazy" allow="encrypted-media; picture-in-picture" allowfullscreen></iframe></div>{% endif -%}
+  <figcaption><a href="{{ b.url }}" target="_blank" rel="noopener">{{ b.caption or b.url }}</a></figcaption></figure>
+{%- elif b.type == 'media' %}
+  {%- if 'sticker' in b.m.kind %}<div class="article__stickers">{{ sticker(b.m) }}</div>
+  {%- else %}<figure class="article__media article__media--flow" data-caption="{{ b.caption or it.title }}">
+    {%- if is_video(b.m) -%}
+    <video {% if b.id in cover_ids %}data-ref="{{ b.id }}" {% if INLINE and b.m.poster %}poster="{{ b.m.poster }}" {% endif %}{% else %}src="{{ b.m.data }}" {% endif %}
+      class="article__media-fit" autoplay muted loop playsinline data-lightbox></video>
+    {%- else -%}
+    <img {% if b.id in cover_ids and not INLINE %}data-ref="{{ b.id }}" {% else %}src="{{ b.m.data }}" {% endif %} alt="{{ b.caption or it.title }}"
+      {% if b.m.w %}width="{{ b.m.w }}" height="{{ b.m.h }}" {% endif %} class="article__media-fit" data-lightbox>
+    {%- endif -%}
+  </figure>
+  {%- if b.caption %}<p class="article__caption">{{ b.caption }}</p>{% endif %}
+  {%- endif %}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro -%}
+
 {#- сторінка новини / дня тижня -#}
 {%- macro article_page(items, idx, cover_ids, label_extra) -%}
 {%- set it = items[idx] -%}
@@ -211,8 +246,12 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
         <article class="article__body">
           <span class="kicker">{{ it.cat }}</span>
           <h1 class="u-display article__title">{{ it.title }}</h1>
+          {%- if it.doc %}
+          <div class="article__prose article__doc">{{ doc_flow(it, cover_ids) }}</div>
+          {%- else %}
           {{ art_media(it, cover_ids) }}
           <div class="article__prose">{{ it.body | paragraphs }}</div>
+          {%- endif %}
         </article>
         {#- «Далі»: окрема картка під текстом новини; на останній — підсумок (скрипт підставляє першу непрочитану, якщо
         така є) -#}
@@ -472,7 +511,12 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
       <div id="view-main">
         {%- if c %}
 
-        <section aria-labelledby="mainTitle">
+        {#- Розділи головної збираються в змінні й виводяться в порядку section_order (його задає редактор:
+        paper.layout). SP() ставить відступ section--spaced усім, крім першого видимого розділу. -#}
+        {%- set ORDER = section_order if section_order is defined and section_order else ['main', 'overheard', 'more', 'stats', 'gallery', 'games'] -%}
+        {%- macro SP(key) -%}{% if ORDER[0] != key %} class="section--spaced"{% endif %}{%- endmacro -%}
+        {%- set SEC_main -%}
+        <section aria-labelledby="mainTitle"{{ SP("main") }}>
           <div class="section-head">
             <h2 id="mainTitle" class="u-display">Головне</h2>
             <span class="section-head__sub">Спершу — найважливіше <i class="arrow arrow--se" aria-hidden="true"></i></span>
@@ -480,9 +524,11 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
           {{ news_grid(NI.items) }}
         </section>
 
+        {%- endset -%}
+        {%- set SEC_overheard -%}
         {%- set has_dialog = daily_dialogue and daily_dialogue.messages -%}
         {%- if has_dialog or c.quotes %}
-        <section class="section--spaced" aria-labelledby="disputeTitle">
+        <section aria-labelledby="disputeTitle"{{ SP("overheard") }}>
           <div class="section-head">
             <h2 id="disputeTitle" class="u-display">Підслухано в чаті</h2>
             <span class="section-head__sub">{{ 'Діалог і цитати дня' if (has_dialog and c.quotes) else ('Діалог дня' if has_dialog
@@ -497,9 +543,11 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
         </section>
         {%- endif %}
 
+        {%- endset -%}
+        {%- set SEC_more -%}
         {%- set has_day_more = has_hero or has_sticker or has_short or has_joke -%}
         {%- if has_day_more %}
-        <section aria-labelledby="sectionIntroTitle" class="section--spaced">
+        <section aria-labelledby="sectionIntroTitle"{{ SP("more") }}>
           <div class="section-head">
             <h2 id="sectionIntroTitle" class="u-display">Ще за день</h2>
             <span class="section-head__sub">Поза головними заголовками <i class="arrow arrow--se" aria-hidden="true"></i></span>
@@ -558,10 +606,12 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
         </section>
         {%- endif %}
 
+        {%- endset -%}
+        {%- set SEC_stats -%}
         {#- ================= ЦИФРИ ДНЯ ================= -#}
         {%- if stats %}
         {%- set hmax = hour_max or 1 %}
-        <section class="section--spaced" aria-labelledby="dayStatsTitle">
+        <section aria-labelledby="dayStatsTitle"{{ SP("stats") }}>
           <div class="section-head">
             <h2 id="dayStatsTitle" class="u-display">Цифри дня</h2>
             <span class="section-head__sub">Підсумки доби в числах <i class="arrow arrow--se" aria-hidden="true"></i></span>
@@ -637,13 +687,17 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
         </section>
         {%- endif %}
 
+        {%- endset -%}
+        {%- set SEC_gallery -%}
         {#- ================= ФОТО ТА ВІДЕО ЗА ДЕНЬ ================= -#}
         {%- if gallery %}
         {{ gallery_block(gallery, 'galleryTitle', 'Фото та відео за день', (gallery | length) ~ ' ' ~ plural(gallery |
         length, 'файл', 'файли', 'файлів') ~ ((' · ' ~ gallery_range) if gallery_range else ''), CV.ids, true) }}
         {%- endif %}
 
-        <section aria-labelledby="gameTitle" class="section--spaced">
+        {%- endset -%}
+        {%- set SEC_games -%}
+        <section aria-labelledby="gameTitle"{{ SP("games") }}>
           <div class="section-head">
             <h2 id="gameTitle" class="u-display">Ігри</h2>
             <span class="section-head__sub">Щоденна розминка <i class="arrow arrow--se" aria-hidden="true"></i></span>
@@ -676,6 +730,10 @@ page_data.build_day_stats / build_week_stats; тут лише розмітка. 
                 aria-hidden="true"></span></a>
           </article>
         </section>
+
+        {%- endset -%}
+        {%- set SECS = {'main': SEC_main, 'overheard': SEC_overheard, 'more': SEC_more, 'stats': SEC_stats, 'gallery': SEC_gallery, 'games': SEC_games} -%}
+        {%- for key in ORDER %}{{ SECS[key] }}{% endfor %}
 
         {#- ================= ПІДСУМКИ ТИЖНЯ ================= -#}
         {%- if has_week %}
