@@ -67,6 +67,45 @@ NEWSPAPER_START = os.getenv(
 WORDLE_PACKED = os.getenv("WORDLE_PACKED", "").strip() in ("1", "true", "yes")  # пакований словник Wordle (-230 КБ)
 GALLERY_MAX = int(os.getenv("GALLERY_MAX", "12"))  # скільки фото/гіфок у «Фото дня»
 
+# ── Розділи головної сторінки (порядок і приховування задає редактор у paper["layout"]) ──
+# Розділ → рубрики всередині нього. Порядок розділів підтримує стандартний шаблон (src/template.html);
+# приховування рубрик працює на рівні даних, тож і в будь-якому іншому шаблоні.
+SECTIONS = {
+    "main": [],  # «Головне» — новини, не ховається
+    "overheard": ["dialogue", "quotes"],  # «Підслухано в чаті»
+    "more": ["hero", "sticker", "short", "jokes"],  # «Ще за день»
+    "stats": [],  # «Цифри дня»
+    "gallery": [],  # «Фото та відео за день»
+    "games": ["wordle"],  # «Ігри»
+}
+DEFAULT_ORDER = list(SECTIONS)
+
+
+def issue_number(day: str, paper: dict | None = None) -> int | None:
+    """Номер випуску: ручний з paper["issue"], інакше від NEWSPAPER_START."""
+    manual = (paper or {}).get("issue")
+    if isinstance(manual, int) and manual > 0:
+        return manual
+    if isinstance(manual, str) and manual.strip().isdigit() and int(manual) > 0:
+        return int(manual)
+    if NEWSPAPER_START:
+        n = (Date.fromisoformat(day) - Date.fromisoformat(NEWSPAPER_START)).days + 1
+        return n if n >= 1 else None  # дата раніше за NEWSPAPER_START — номера немає
+    return None
+
+
+def page_layout(paper: dict) -> tuple[list[str], set[str]]:
+    """(видимі розділи в потрібному порядку, приховані ключі розділів і рубрик)."""
+    lay = paper.get("layout") or {}
+    hidden = {h for h in (lay.get("hidden") or []) if isinstance(h, str)}
+    hidden.discard("main")
+    order = [k for k in (lay.get("order") or []) if k in SECTIONS]
+    order += [k for k in DEFAULT_ORDER if k not in order]  # нові розділи — у кінець
+    for sec, rubrics in SECTIONS.items():
+        if sec in hidden:
+            hidden |= set(rubrics)  # прихований розділ ховає всі свої рубрики
+    return [k for k in order if k not in hidden], hidden
+
 MONTHS = [
     "січня",
     "лютого",
@@ -426,11 +465,14 @@ def get_daily_dialogue(day: str, paper: dict) -> dict | None:
 
 _BOLD_RE = re.compile(r"\*\*(.+?)\*\*")
 _ITALIC_RE = re.compile(r"(?<!\*)\*(?!\s)(.+?)(?<!\s)\*(?!\*)")
+# посилання з редактора: [текст](https://…) — лише http(s), інше лишається текстом
+_LINK_RE = re.compile(r"\[([^\]\n]+)\]\((https?://[^)\s]+)\)")
 
 
 def inline_marks(text: str) -> str:
-    """Екранований текст + **жирний** і *курсив* з редактора (ті ж правила, що й у editor.html)."""
+    """Екранований текст + **жирний**, *курсив* і [посилання](url) з редактора (ті ж правила, що й у editor-ui)."""
     html = str(escape(text))
+    html = _LINK_RE.sub(r'<a href="\2" target="_blank" rel="noopener">\1</a>', html)
     html = _BOLD_RE.sub(r"<strong>\1</strong>", html)
     return _ITALIC_RE.sub(r"<em>\1</em>", html)
 
@@ -447,7 +489,8 @@ def inline(text) -> Markup:
 
 def nomarks(text) -> str:
     """Прибирає позначки ** та * — для уривків і даних, які показує JS як звичайний текст."""
-    s = _BOLD_RE.sub(r"\1", str(text or ""))
+    s = _LINK_RE.sub(r"\1", str(text or ""))
+    s = _BOLD_RE.sub(r"\1", s)
     return _ITALIC_RE.sub(r"\1", s)
 
 
@@ -522,24 +565,33 @@ def main():
     paper = json.loads(paper_file.read_text(encoding="utf-8"))
     content, stats = paper.get("content"), paper["stats"]
     d = Date.fromisoformat(day)
+    if not template_spec and paper.get("template"):
+        template_spec = paper["template"]  # шаблон, обраний для цього випуску в редакторі
+    issue = issue_number(day, paper)
 
-    issue = None
-    if NEWSPAPER_START:
-        issue = (d - Date.fromisoformat(NEWSPAPER_START)).days + 1
-        if issue < 1:  # дата раніше за NEWSPAPER_START — номера немає
-            issue = None
+    # Приховані в редакторі рубрики прибираємо з даних (сам JSON не змінюється)
+    section_order, hidden = page_layout(paper)
+    if hidden:
+        print("Приховано: " + ", ".join(sorted(hidden)))
+    if content and hidden:
+        content = dict(content)
+        for key, field in (("quotes", "quotes"), ("short", "short_news"), ("jokes", "jokes")):
+            if key in hidden:
+                content[field] = []
+        if "hero" in hidden:
+            content["hero_of_day"] = None
+        if "dialogue" in hidden:
+            content["dialogue"] = None
+    if "sticker" in hidden and stats.get("top_sticker"):
+        stats = {**stats, "top_sticker": None}
 
     used = set()
     if content:
-        # Забезпечуємо наявність lead для кожної картки (зокрема для старих збережених JSON)
-        if "headline" in content and isinstance(content["headline"], dict):
-            if not content["headline"].get("lead"):
-                content["headline"]["lead"] = content["headline"].get(
-                    "subtitle"
-                ) or extract_lead(content["headline"].get("body", ""))
-        for a in content.get("articles") or []:
-            if isinstance(a, dict) and not a.get("lead"):
-                a["lead"] = a.get("subtitle") or extract_lead(a.get("body", ""))
+        # Підпис картки на головній — обрізаний перший абзац тексту (поля «лід» у редакторі більше немає).
+        # Старі випуски без тексту лишаються з колишнім lead / subtitle.
+        for a in [content.get("headline")] + list(content.get("articles") or []):
+            if isinstance(a, dict):
+                a["lead"] = extract_lead(a.get("body") or "") or a.get("lead") or a.get("subtitle") or ""
 
         # Підтримка як нового формату (media_ids / cover_media_id), так і старого архівного (media_id)
         h_ids = content["headline"].get("media_ids") or []
@@ -577,7 +629,7 @@ def main():
                 if mid in data.get("media", {}):
                     used.add(mid)
 
-    gallery = pick_gallery(data, used) if content else []
+    gallery = pick_gallery(data, used) if content and "gallery" not in hidden else []
 
     gallery_range = (
         f"{gallery[0]['time']} – {gallery[-1]['time']}" if len(gallery) > 1 else ""
@@ -682,12 +734,12 @@ def main():
     if is_weekly_day(day) or paper.get("weekly"):
         weekly_meme = get_weekly_meme(day, paper)
 
-    daily_dialogue = get_daily_dialogue(day, paper)
+    daily_dialogue = None if "dialogue" in hidden else get_daily_dialogue(day, paper)
 
     # Wordle — у кожному випуску, нове слово щодня. Беремо зі спарсеного випуску, інакше з кешу дня,
     # інакше (без моделі, без запису в кеш) найчастіше слово дня.
-    word = paper.get("word") or cached_word(day)
-    if not word and content:
+    word = None if "wordle" in hidden else (paper.get("word") or cached_word(day))
+    if not word and content and "wordle" not in hidden:
         try:
             word = word_of_day(day, None, save=False)
         except Exception as e:  # noqa: BLE001 — гра не критична
@@ -851,6 +903,7 @@ def main():
         cover_ids=news["cover_ids"],
         day_stats=day_stats,
         week_stats=week_stats,
+        section_order=section_order,
     )
 
     OUT_DIR.mkdir(exist_ok=True)

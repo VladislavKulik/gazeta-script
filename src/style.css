@@ -5183,3 +5183,100 @@ html:not(.js) .game-card {
     color: inherit;
   }
 }
+
+/* ── документ з нового редактора (doc_blocks): підзаголовки, списки, цитати, таблиці, медіа в тексті ── */
+.article__doc .article__h {
+  margin: 1.6em 0 0.6em;
+  font-family: var(--display);
+  font-size: clamp(18px, 1.6vw, 22px);
+  line-height: 1.3;
+  color: var(--text);
+}
+.article__doc h3.article__h {
+  font-size: clamp(16px, 1.3vw, 18px);
+}
+.article__doc ul,
+.article__doc ol {
+  margin: 0 0 1.2em;
+  padding-left: 1.4em;
+  font-size: clamp(16px, 1.3vw, 18px);
+  line-height: 1.75;
+  color: var(--text2);
+}
+.article__doc li > ul,
+.article__doc li > ol {
+  margin-bottom: 0;
+}
+.article__doc a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+.article__quote {
+  margin: 1.4em 0;
+  padding: 2px 0 2px 18px;
+  border-left: 4px solid var(--accent);
+}
+.article__quote p {
+  font-style: italic;
+  color: var(--text);
+}
+.article__hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.article__table {
+  margin: 0 0 1.2em;
+  overflow-x: auto;
+}
+.article__table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+  color: var(--text2);
+}
+.article__table th,
+.article__table td {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.article__table th {
+  background: var(--pill);
+  color: var(--text);
+}
+.article__media--flow {
+  margin: 1.4em 0 0.6em;
+}
+.article__media--flow + .article__caption,
+.article__caption {
+  margin: 0 0 1.4em;
+  font-size: 14px;
+  color: var(--muted);
+}
+.article__doc .article__stickers {
+  margin: 1em 0;
+}
+.article__embed {
+  margin: 1.4em 0;
+}
+.article__embed-frame {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 18px;
+  background: var(--ink);
+}
+.article__embed-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.article__embed figcaption {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--muted);
+}

@@ -1,0 +1,288 @@
+{
+  "_help": "Опис блоків для редактора (єдиний файл, що залежить від шаблону). path — вузол у data/DATE.newspaper.json (порожній = корінь); fields[].key — шлях усередині вузла. type: text | tag | sender | textarea (короткий WYSIWYG) | rich (великий WYSIWYG) | select | media | message | readonly | list. span — ширина поля у сітці з 12 колонок; max — м'який ліміт символів. Блок: icon; list=true — масив об'єктів, strings=true — масив рядків; head — окремий шлях першого елемента списку (новина дня); map — як поля заповнюються з повідомлення чату (ключ: id|time|sender|text); item_title/item_sub/item_tag/item_who/item_time/item_cover — що показувати у згорнутій картці; create — шаблон необов'язкового блока; regen — перегенерація. Усе, чого тут немає, редактор покаже як сирий JSON.",
+  "blocks": [
+    {
+      "id": "issue",
+      "title": "Випуск",
+      "path": "",
+      "fields": [
+        {
+          "key": "newspaper_name",
+          "label": "Назва газети",
+          "type": "text"
+        },
+        {
+          "key": "content.tagline",
+          "label": "Підзаголовок випуску",
+          "type": "text"
+        }
+      ],
+      "icon": "⚙️"
+    },
+    {
+      "id": "news",
+      "title": "Новини",
+      "list": true,
+      "head": "content.headline",
+      "path": "content.articles",
+      "item_title": "title",
+      "regen": true,
+      "new": {
+        "id": "article-{n}",
+        "slug": "article-{n}",
+        "rubric": "Новини",
+        "title": "",
+        "lead": "",
+        "body": "",
+        "media_ids": [],
+        "cover_media_id": null
+      },
+      "fields": [
+        {
+          "key": "rubric",
+          "label": "Рубрика",
+          "type": "tag",
+          "span": 4,
+          "options": [
+            "Новини",
+            "Скандали",
+            "Ігри",
+            "Спорт",
+            "Погода"
+          ]
+        },
+        {
+          "key": "title",
+          "label": "Заголовок",
+          "type": "text",
+          "span": 8,
+          "max": 90
+        },
+        {
+          "key": "lead",
+          "label": "Лід (короткий тизер)",
+          "type": "text",
+          "max": 160
+        },
+        {
+          "key": "body",
+          "label": "Текст",
+          "type": "rich"
+        },
+        {
+          "key": "media_ids",
+          "label": "Ілюстрації",
+          "type": "media"
+        }
+      ],
+      "icon": "📰",
+      "hint": "Перша новина — новина дня. Перетягуй картки за ⋮⋮, щоб змінити порядок.",
+      "item_sub": "lead",
+      "item_tag": "rubric",
+      "item_cover": "media_ids"
+    },
+    {
+      "id": "quotes",
+      "title": "Цитати дня",
+      "path": "content.quotes",
+      "list": true,
+      "item_title": "text",
+      "map": {
+        "message_id": "id",
+        "sender": "sender",
+        "time": "time",
+        "text": "text"
+      },
+      "new": {
+        "message_id": 0,
+        "sender": "",
+        "time": "",
+        "text": ""
+      },
+      "fields": [
+        {
+          "key": "message_id",
+          "label": "Повідомлення з чату",
+          "type": "message",
+          "map": {
+            "message_id": "id",
+            "sender": "sender",
+            "time": "time",
+            "text": "text"
+          }
+        },
+        {
+          "key": "sender",
+          "label": "Автор",
+          "type": "sender",
+          "span": 8
+        },
+        {
+          "key": "time",
+          "label": "Час",
+          "type": "text",
+          "span": 4
+        },
+        {
+          "key": "text",
+          "label": "Репліка",
+          "type": "textarea"
+        }
+      ],
+      "icon": "💬",
+      "hint": "Обери репліки з чату — автор і час підтягнуться самі.",
+      "item_who": "sender",
+      "item_time": "time"
+    },
+    {
+      "id": "short",
+      "title": "Коротко",
+      "path": "content.short_news",
+      "strings": true,
+      "icon": "⚡",
+      "hint": "Enter — наступний пункт, Shift+Enter — новий рядок всередині."
+    },
+    {
+      "id": "hero",
+      "title": "Герой дня",
+      "path": "content.hero_of_day",
+      "fields": [
+        {
+          "key": "sender",
+          "label": "Хто",
+          "type": "sender",
+          "span": 6
+        },
+        {
+          "key": "title",
+          "label": "Звання",
+          "type": "text",
+          "span": 6
+        },
+        {
+          "key": "reason",
+          "label": "За що",
+          "type": "textarea"
+        }
+      ],
+      "icon": "🏆"
+    },
+    {
+      "id": "jokes",
+      "title": "Анекдоти",
+      "path": "content.jokes",
+      "strings": true,
+      "icon": "😄",
+      "hint": "Enter — наступний анекдот."
+    },
+    {
+      "id": "dialogue",
+      "title": "Діалог дня",
+      "path": "content.dialogue",
+      "create": {
+        "topic": "",
+        "time_range": "",
+        "messages": []
+      },
+      "fields": [
+        {
+          "key": "topic",
+          "label": "Тема",
+          "type": "text",
+          "span": 6
+        },
+        {
+          "key": "time_range",
+          "label": "Проміжок часу (рахується з реплік)",
+          "type": "text",
+          "span": 6
+        },
+        {
+          "key": "messages",
+          "label": "Репліки",
+          "type": "list",
+          "item_title": "text",
+          "range": "time_range",
+          "map": {
+            "sender": "sender",
+            "time": "time",
+            "text": "text"
+          },
+          "new": {
+            "sender": "",
+            "time": "",
+            "text": ""
+          },
+          "fields": [
+            {
+              "key": "sender",
+              "label": "Автор",
+              "type": "sender",
+              "span": 8
+            },
+            {
+              "key": "time",
+              "label": "Час",
+              "type": "text",
+              "span": 4
+            },
+            {
+              "key": "text",
+              "label": "Репліка",
+              "type": "textarea"
+            }
+          ],
+          "item_who": "sender",
+          "item_time": "time"
+        }
+      ],
+      "icon": "🗣️"
+    },
+    {
+      "id": "custom",
+      "title": "Додаткові блоки (анонси)",
+      "path": "content.custom_blocks",
+      "list": true,
+      "item_title": "title",
+      "create": [],
+      "new": {
+        "type": "announce",
+        "title": "",
+        "text": "",
+        "meta": ""
+      },
+      "fields": [
+        {
+          "key": "type",
+          "label": "Тип",
+          "type": "select",
+          "options": [
+            "announce",
+            "note"
+          ],
+          "span": 4
+        },
+        {
+          "key": "title",
+          "label": "Заголовок",
+          "type": "text",
+          "span": 5
+        },
+        {
+          "key": "meta",
+          "label": "Дата / підпис",
+          "type": "text",
+          "span": 3
+        },
+        {
+          "key": "text",
+          "label": "Текст",
+          "type": "textarea"
+        }
+      ],
+      "icon": "📣",
+      "item_tag": "type",
+      "item_sub": "text"
+    }
+  ]
+}

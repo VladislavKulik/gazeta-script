@@ -5,6 +5,11 @@
     python editor.py              -> останній випуск
     python editor.py 2026-10-03   -> конкретна дата
 
+Інтерфейс — editor-ui/ (React). Відкривається зібраний editor-ui/dist/index.html;
+    EDITOR_DEV=1 python editor.py    -> Vite dev server http://localhost:5173 (спершу: cd editor-ui && npm run dev)
+                                        PowerShell: $env:EDITOR_DEV=1; python editor.py
+    EDITOR_LEGACY=1 python editor.py -> старий редактор src/editor/editor.html
+
 Редактор працює з data/DATE.newspaper.json (його ж читає render.py), тому все, що правиш тут,
 потрапляє в газету після «Рендеру». Перед кожним записом і перед генерацією стара версія
 копіюється в data/backups/.
@@ -27,6 +32,16 @@ SCHEMA = BASE / "src" / "editor" / "editor.schema.json"
 if not SCHEMA.exists():
     SCHEMA = BASE / "editor.schema.json"
 PY = sys.executable
+
+try:  # NEWSPAPER_START та інше — з .env, як у render.py
+    from dotenv import load_dotenv
+
+    load_dotenv(BASE / ".env")
+except ImportError:
+    pass
+
+# Налаштування випуску з редактора, які generate.py не знає і перезаписав би
+EDITOR_KEYS = ("template", "issue", "layout")
 
 
 def _get(o, path):
@@ -98,6 +113,7 @@ class Api:
         self._busy = threading.Lock()  # один крок конвеєра за раз (захист від подвійного кліку)
         self._bak_t: dict[str, float] = {}
         self._chat_cache = (None, None)
+        self._closing = False
         self.start_date = sys.argv[1] if len(sys.argv) > 1 else None
 
     # ── дані ──
@@ -121,6 +137,20 @@ class Api:
                 elif p.is_dir() and (p / "template.html").is_file():
                     items.append({"id": p.name, "name": p.name, "desc": f"{p.name}/template.html"})
         return items
+
+    def issue_info(self, date):
+        """Автоматичний номер випуску (як у render.py) — щоб редактор показав його поруч із ручним."""
+        start = os.getenv("NEWSPAPER_START", "").strip()
+        auto = None
+        if start:
+            try:
+                from datetime import date as _D
+
+                n = (_D.fromisoformat(date) - _D.fromisoformat(start)).days + 1
+                auto = n if n >= 1 else None
+            except ValueError:
+                pass
+        return {"auto": auto, "start": start}
 
     def schema(self):
         if SCHEMA.exists():
@@ -236,11 +266,33 @@ class Api:
         m = self._chat(date)["media"].get(mid)
         return m and {"kind": m["kind"], "data": m.get("data"), "emoji": m.get("emoji"), "desc": m.get("description")}
 
-    def preview(self, date):
-        """Найновіший зібраний HTML цього випуску."""
+    def _built(self, date):
+        """Найновіший зібраний HTML-файл цього випуску (або None)."""
         y, mo, dd = date.split("-")
         files = sorted(OUT.glob(f"*{dd}-{mo}-{y}*.html"), key=lambda p: p.stat().st_mtime)
-        return files[-1].read_text("utf-8") if files else None
+        return files[-1] if files else None
+
+    def preview(self, date):
+        """Найновіший зібраний HTML цього випуску."""
+        f = self._built(date)
+        return f.read_text("utf-8") if f else None
+
+    def open_paper(self, date):
+        """Відкриває зібрану газету в системному браузері. window.open з вікна pywebview не працює,
+        а blob-сторінка ще й не бачила б файлів поруч, тож відкриваємо сам файл."""
+        f = self._built(date)
+        if not f:
+            return {"error": "Газету ще не зібрано — натисніть «Зібрати»"}
+        try:
+            if sys.platform == "win32":
+                os.startfile(f)  # noqa: S606 — браузер за замовчуванням для .html
+            else:
+                import webbrowser
+
+                webbrowser.open(f.resolve().as_uri())
+        except OSError as e:
+            return {"error": f"Не вдалося відкрити: {e}"}
+        return {"ok": True, "file": f.name}
 
     # ── кроки конвеєра ──
     def run(self, step, date, quick=False, template=""):
@@ -257,16 +309,32 @@ class Api:
         if step not in cmds:
             self._busy.release()
             return {"error": f"Невідомий крок: {step}"}
+        after = None
         try:
             if step == "generate":
                 self._backup(date, force=True)  # generate.py перезаписує весь файл
-            threading.Thread(target=self._pump, args=(step, cmds[step]), daemon=True).start()
+                f = DATA / f"{date}.newspaper.json"
+                old = json.loads(f.read_text("utf-8")) if f.exists() else {}
+                keep = {k: old[k] for k in EDITOR_KEYS if k in old}
+                if keep:
+                    after = lambda: self._restore_keys(date, keep)  # noqa: E731
+            threading.Thread(target=self._pump, args=(step, cmds[step], after), daemon=True).start()
         except Exception as e:  # noqa: BLE001
             self._busy.release()
             return {"error": f"{type(e).__name__}: {e}"}
         return {"ok": True}
 
-    def _pump(self, step, cmd):
+    def _restore_keys(self, date, keep):
+        """Повертає шаблон / номер / розділи випуску після generate.py."""
+        f = DATA / f"{date}.newspaper.json"
+        if not f.exists():
+            return
+        paper = json.loads(f.read_text("utf-8"))
+        paper.update(keep)
+        f.write_text(json.dumps(paper, ensure_ascii=False, indent=2), "utf-8")
+        self._js("EDITOR.log", "Налаштування випуску (шаблон, номер, розділи) збережено після генерації")
+
+    def _pump(self, step, cmd, after=None):
         env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
         try:
             p = subprocess.Popen(
@@ -277,6 +345,8 @@ class Api:
             for line in p.stdout:
                 self._js("EDITOR.log", line.rstrip())
             rc = p.wait()
+            if rc == 0 and after:
+                after()
         except Exception as e:  # noqa: BLE001
             self._js("EDITOR.log", f"Помилка запуску: {e}")
             rc = -1
@@ -284,6 +354,41 @@ class Api:
             self._chat_cache = (None, None)
             self._busy.release()
         self._js("EDITOR.done", step, rc)
+
+    def _on_closing(self):
+        """Закриття вікна: спершу дописуємо правки, що ще чекають автозбереження в редакторі (дебаунс у JS).
+
+        Обробник closing виконується в GUI-потоці, а evaluate_js на Windows (EdgeChromium) чекає відповіді
+        саме від GUI-потоку — виклик звідси вішав вікно («Не відповідає»). Тому закриття скасовуємо,
+        забираємо правки у фоновому потоці й закриваємо вікно вже звідти (window.destroy)."""
+        if self._closing:
+            return True  # другий прихід — від destroy(): закриваємо
+        self._closing = True
+        threading.Thread(target=self._save_then_close, daemon=True).start()
+        return False
+
+    def _save_then_close(self):
+        box = {}
+
+        def ask():
+            try:
+                box["r"] = self._w.evaluate_js("window.EDITOR && window.EDITOR.pending ? window.EDITOR.pending() : null")
+            except Exception as e:  # noqa: BLE001 — сторінка не відповіла: закриваємо як є
+                print(f"Не вдалося забрати незбережені правки: {e}")
+
+        t = threading.Thread(target=ask, daemon=True)
+        t.start()
+        t.join(3)  # завислу сторінку не чекаємо довше за 3 с
+        res = box.get("r")
+        if isinstance(res, dict) and res.get("date") and isinstance(res.get("paper"), dict):
+            try:
+                self.save(res["date"], res["paper"])
+            except Exception as e:  # noqa: BLE001
+                print(f"Не вдалося зберегти випуск перед закриттям: {e}")
+        try:
+            self._w.destroy()
+        except Exception:  # noqa: BLE001
+            os._exit(0)
 
     def _js(self, fn, *args):
         self._w.evaluate_js(f"{fn}({','.join(json.dumps(a, ensure_ascii=False) for a in args)})")
@@ -443,19 +548,35 @@ class Api:
             return {"error": f"{type(e).__name__}: {e}"}
 
 
+UI_DIST = BASE / "editor-ui" / "dist" / "index.html"  # новий редактор (React), збирається: cd editor-ui && npm run build
+UI_DEV_URL = "http://localhost:5173/?pywebview=1"  # EDITOR_DEV=1: Vite dev server із HMR (cd editor-ui && npm run dev)
+
+
+def _editor_url():
+    """EDITOR_DEV=1 → Vite dev server; інакше зібраний editor-ui/dist; якщо його немає
+    (або EDITOR_LEGACY=1) — старий редактор src/editor/editor.html."""
+    if os.getenv("EDITOR_DEV") == "1":
+        return UI_DEV_URL
+    if UI_DIST.exists() and os.getenv("EDITOR_LEGACY") != "1":
+        return str(UI_DIST)
+    if not UI_DIST.exists():
+        print("editor-ui/dist не знайдено — відкриваю старий редактор. Зібрати новий: cd editor-ui && npm install && npm run build")
+    html_path = BASE / "src" / "editor" / "editor.html"
+    return str(html_path if html_path.exists() else BASE / "editor.html")
+
+
 def main():
     try:
         import webview
     except ImportError:
         sys.exit("Потрібен pywebview:  pip install pywebview")
-    html_path = BASE / "src" / "editor" / "editor.html"
-    if not html_path.exists():
-        html_path = BASE / "editor.html"
     api = Api()
     api._w = webview.create_window(
-        "Редактор газети", str(html_path), js_api=api, width=1560, height=940, min_size=(1100, 700)
+        "Редактор газети", _editor_url(), js_api=api, width=1560, height=940, min_size=(1100, 700)
     )
-    webview.start()
+    api._w.events.closing += api._on_closing
+    # http_server: ES-модулі Vite не вантажаться з file:// — pywebview роздає dist/ своїм локальним сервером
+    webview.start(http_server=True)
 
 
 if __name__ == "__main__":
